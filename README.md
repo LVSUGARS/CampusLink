@@ -59,10 +59,15 @@
 
 ## 快速开始
 
+### Windows 桌面端
 1. 前往 [Releases](https://github.com/LVSUGARS/CampusLink/releases) 下载最新 `CampusLink-Windows.zip` 并完整解压到固定目录，双击 `CampusLink.exe`（无需安装 Python）。
 2. 先通过 Windows 系统连接并保存一次目标 Wi-Fi（`NTY` 或宿舍 Wi-Fi），确认 Windows 位置权限允许读取 Wi-Fi 名称。
 3. 在面板切换到「连接设置」：选择运营商、核对信任的 Wi-Fi 名称、填写学号与密码（留空则仅重连 Wi-Fi），点击「检测 HTTPS」与「测试自动登录」核验。
 4. 开启「登录 Windows 后在后台静默启动」与「断线与唤醒后自动重连」，点击「保存并应用」即可。
+
+### Android 手机端（`android/`）
+- 原生 Kotlin + Jetpack Compose 实现，复用与 Windows 端一致的 NJTS Dr.COM 认证协议、多源容错、VPN 物理 Wi-Fi 绑定、Android Keystore AES-256-GCM 硬件加密存储、免定位特征识别、快捷设置磁贴（Quick Settings Tile）与后台 Wi-Fi 自动守护。
+- 每次提交至 `android/` 均由 [Android APK Build](https://github.com/LVSUGARS/CampusLink/actions/workflows/android-build.yml) 自动运行单元测试并编译 `CampusLink-Android-debug.apk`（可直接下载安装测试）与未签名 Release APK。
 
 ---
 
