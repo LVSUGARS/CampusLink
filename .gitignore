@@ -9,6 +9,10 @@ dist/
 settings.bin
 settings.tmp
 panel.txt
+outages.json
+outages.tmp
+*.exe.previous
+gemini-ui.html
 hosts-*.bak
 .env
 .env.*

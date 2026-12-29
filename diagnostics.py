@@ -184,9 +184,16 @@ def elevated(exe, args):
     return "操作完成，请重新检查"
 
 
-def auto_repair():
+def auto_repair(background_alias=None):
     before = scan()
     actions = {row["action"] for row in before.values() if row["level"] == "warn"}
+    if background_alias:
+        active = current(adapters())
+        if not active or active["name"] != background_alias:
+            return before, "当前网卡已切换，跳过自动修复"
+        actions &= {"renew", "flush"}
+        if before["address"].get("index") != active["index"]:
+            actions.discard("renew")
     steps = {}
     if "dhcp" in actions:
         steps["启动 DHCP 服务"] = "Start-Service Dhcp"
@@ -209,7 +216,14 @@ def auto_repair():
     script = "$ErrorActionPreference='Stop';$failed=0;"
     for command in steps.values():
         script += "try{" + command + "}catch{$failed=1};"
-    result = elevated(PS, '-NoProfile -NonInteractive -Command "' + script + 'exit $failed"')
+    if background_alias:
+        try:
+            run(PS, "-NoProfile", "-NonInteractive", "-Command", script + "exit $failed")
+            result = "操作完成"
+        except (OSError, subprocess.SubprocessError):
+            result = "后台修复未完成，请打开断网修复检查权限。"
+    else:
+        result = elevated(PS, '-NoProfile -NonInteractive -Command "' + script + 'exit $failed"')
     if result.startswith("已取消"):
         return before, result
     after = scan()

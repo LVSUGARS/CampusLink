@@ -1,3 +1,6 @@
+import hashlib
+import json
+import time
 import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -7,12 +10,14 @@ from urllib.parse import parse_qs, urlsplit
 import app
 import campus
 import diagnostics
+import monitoring
+import updates
 
 
 class CampusTests(unittest.TestCase):
     def setUp(self):
         self.cfg = dict(names=["NTY", "Dorm"], carrier="联通", user="test",
-                        password="test +#&@密码", auto=True)
+                        password="test +#&@密码", auto=True, allow_http=True)
         self.off = dict(result=0, v46ip="172.20.1.5", ss4="000000000000")
         self.net = ("Dorm", "WLAN", "97%")
         self.enterContext(patch.object(app, "config", self.cfg))
@@ -21,6 +26,7 @@ class CampusTests(unittest.TestCase):
         self.enterContext(patch.object(campus, "online", return_value=True))
         self.enterContext(patch.object(app.time, "sleep"))
         self.request = self.enterContext(patch.object(campus, "request"))
+        self.tls = self.enterContext(patch.object(campus, "secure_status", return_value=(None, "HTTPS 证书校验失败")))
 
     def test_request_matches_portal(self):
         for ip, name in [("172.20.1.5", "test@unicom"), ("10.1.1.5", "test")]:
@@ -43,7 +49,7 @@ class CampusTests(unittest.TestCase):
         self.request.return_value = "nanjingtiedao"
         with self.assertRaises(OSError):
             campus.login("Dorm", "WLAN", self.off, self.cfg)
-        self.request.assert_called_once_with("WLAN", "/a41.js")
+        self.request.assert_called_once_with("WLAN", "/a41.js", 80)
 
     def test_unknown_portal(self):
         self.request.return_value = "<html>login</html>"
@@ -72,6 +78,24 @@ class CampusTests(unittest.TestCase):
             login.assert_not_called()
             self.assertEqual(app.state["attempts"], 0)
             self.assertIn("学号", app.state["message"])
+
+    def test_cleartext_requires_consent(self):
+        self.cfg.pop("allow_http")
+        with self.assertRaisesRegex(campus.LoginError, "未发送密码"):
+            campus.login("Dorm", "WLAN", self.off, self.cfg)
+        self.request.assert_not_called()
+
+    def test_valid_https_is_preferred(self):
+        self.tls.return_value = (self.off, "HTTPS 校验通过")
+        self.request.side_effect = ["nanjingtiedao", 'dr1003({"result":1})']
+        self.assertTrue(campus.login("Dorm", "WLAN", self.off, self.cfg))
+        self.assertEqual([call.args[2] for call in self.request.call_args_list], [443, 443])
+
+    def test_failure_never_echoes_server_content(self):
+        for raw, label in [("密码错误", "学号"), ("欠费", "欠费"), ("在线设备数", "上限"), ("unknown", "未提供")]:
+            msg = campus.rejection({"msg": raw + " private-account"})
+            self.assertIn(label, msg)
+            self.assertNotIn("private-account", msg)
 
     def test_stop_on_rejection(self):
         with patch.object(campus, "status", return_value=self.off), \
@@ -132,6 +156,21 @@ class WindowsTests(unittest.TestCase):
             self.assertEqual(diagnostics.auto_repair(), (rows, "已取消管理员授权"))
             self.assertIn("Start-Service Dnscache", run.call_args.args[1])
 
+    def test_background_repairs_are_scoped_and_never_elevated(self):
+        rows = dict(hardware=dict(level="ok"), dhcp=dict(level="warn", action="dhcp"),
+                    address=dict(level="warn", action="renew", index=7),
+                    dns=dict(level="warn", action="flush"))
+        with patch.object(diagnostics, "scan", return_value=rows), \
+                patch.object(diagnostics, "adapters", return_value=[dict(name="WLAN", state="Up", gateway="", index=7)]), \
+                patch.object(diagnostics, "elevated") as admin, patch.object(diagnostics, "run") as run:
+            diagnostics.auto_repair("Elsewhere")
+            run.assert_not_called()
+            diagnostics.auto_repair("WLAN")
+            admin.assert_not_called()
+            self.assertIn("Clear-DnsClientCache", run.call_args.args[-1])
+            self.assertIn("RenewDHCPLease", run.call_args.args[-1])
+            self.assertNotIn("Start-Service", run.call_args.args[-1])
+
     def test_read_only_scan(self):
         with patch.object(diagnostics, "adapters", return_value=[]), \
                 patch.object(diagnostics, "winsock", return_value=("ok", "")), \
@@ -188,11 +227,77 @@ class WindowsTests(unittest.TestCase):
                 patch.object(app.sys, "argv", ["CampusLink.exe", "--background"]), \
                 patch.object(app.win32event, "CreateMutex"), patch.object(app.win32api, "GetLastError", return_value=0), \
                 patch.object(app.webbrowser, "open") as browser, patch.object(app, "ThreadingHTTPServer"), \
+                patch.object(app, "Tray"), patch.object(app, "history", None), patch.object(app, "tray", None), \
                 patch.object(app.threading, "Thread") as worker:
             app.main()
             browser.assert_not_called()
-            worker.assert_called_once_with(target=app.monitor, daemon=True)
-            worker.return_value.start.assert_called_once()
+            worker.assert_any_call(target=app.monitor, daemon=True)
+            self.assertEqual(worker.return_value.start.call_count, 2)
+
+
+class MonitoringTests(unittest.TestCase):
+    def test_history_coalesces_failures_and_omits_personal_data(self):
+        now = int(time.time())
+        with TemporaryDirectory() as folder:
+            path = Path(folder) / "outages.json"
+            history = monitoring.History(path)
+            state = dict(ssid="private-name", portal="已认证", internet="检测失败")
+            names = [state["ssid"]]
+            history.update(state, names, now)
+            history.update(state, names, now+30)
+            self.assertEqual(history.summary(now+31)["count"], 1)
+            state["internet"] = "可访问"
+            history.update(state, names, now+40)
+            saved = monitoring.History(path).summary(now+60)
+            self.assertEqual((saved["recovered"], saved["seconds"]), (1, 40))
+            self.assertNotIn(state["ssid"], path.read_text())
+
+    def test_resume_wakes_monitor(self):
+        with patch.object(app, "history"), patch.object(app, "wake") as event:
+            app.power("sleep")
+            app.power("resume")
+            event.set.assert_called_once()
+            self.assertFalse(app.sleeping)
+
+    def test_alert_once_and_repair_cooldown(self):
+        state = dict(ssid="NTY", alias="WLAN", internet="检测失败", portal="已认证", message="离线")
+        with patch.object(app, "state", state), patch.object(app, "history"), \
+                patch.object(app, "config", dict(auto=True, names=["NTY"])), \
+                patch.object(app, "tray") as tray, patch.object(app, "probe"), patch.object(app, "note"), \
+                patch.object(app, "last_repair", 0), patch.object(app, "failures", 0), \
+                patch.object(app, "notified", False), patch.object(campus, "wifi", return_value=("NTY", "WLAN", "")), \
+                patch.object(diagnostics, "auto_repair", return_value=({}, "已检查")) as repair:
+            for _ in range(4):
+                app.after_probe("auto")
+            repair.assert_called_once_with("WLAN")
+            self.assertEqual([c.args[1] for c in tray.update.call_args_list], ["", "", "离线", ""])
+
+
+class UpdateTests(unittest.TestCase):
+    def test_upgrade_checks_hash_and_preserves_previous(self):
+        asset = dict(name="CampusLink.exe", id=42, state="uploaded", size=5,
+                     digest="sha256:"+hashlib.sha256(b"MZnew").hexdigest())
+        release = json.dumps(dict(tag_name="v1.2.0", assets=[asset])).encode()
+        with TemporaryDirectory() as folder, patch.object(updates.sys, "frozen", True, create=True), \
+                patch.object(updates, "info", dict(available=True, latest="1.2.0")):
+            exe = Path(folder) / "CampusLink.exe"
+            exe.write_bytes(b"MZold")
+            with patch.object(updates.sys, "executable", str(exe)), \
+                    patch.object(updates, "fetch", side_effect=[release, b"MZbad", release, b"MZnew"]):
+                with self.assertRaisesRegex(ValueError, "校验失败"):
+                    updates.install()
+                self.assertEqual(exe.read_bytes(), b"MZold")
+                with patch.object(updates.subprocess, "Popen") as launch:
+                    updates.install()
+                    self.assertEqual(launch.call_args.args[0][1], "--finish-update")
+                    with patch.object(updates.sys, "executable", launch.call_args.args[0][0]):
+                        updates.finish()
+                self.assertEqual(exe.read_bytes(), b"MZnew")
+                self.assertEqual(exe.with_suffix(".exe.previous").read_bytes(), b"MZold")
+
+    def test_no_downgrade(self):
+        with patch.object(updates, "fetch", return_value=b'{"tag_name":"v0.9.9"}'):
+            self.assertIsNone(updates.release()[1])
 
 
 if __name__ == "__main__":

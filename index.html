@@ -66,6 +66,29 @@ input[type=checkbox]{width:16px;height:16px;accent-color:var(--blue);margin:0}
 #feedback:not(:empty){background:white;padding:12px 16px;border-left:4px solid var(--blue);border-radius:8px;font-size:14px}
 @media(max-width:920px){.school{display:none}.checkrow{grid-template-columns:130px 1fr 78px 108px;gap:8px}}
 @media(max-width:640px){header>div{height:auto;flex-wrap:wrap;padding-top:12px;padding-bottom:10px}.tabs{order:4;width:100%}.tabs button{flex:1}#settings{margin-left:auto}.checkrow{grid-template-columns:1fr 108px}.checkrow .badge{grid-area:1/2;justify-self:end}.checkrow .muted{grid-area:2/1}.repairHead{padding:15px;flex-wrap:wrap}#toolsList{padding:5px 14px}}
+.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:18px 0}
+.metrics>div{padding-left:18px;border-left:1px solid var(--line)}
+.metrics>div:first-child{padding-left:0;border:0}
+.metrics b{display:block;font:600 23px/1.6 "Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+.metrics small{display:block}details{font-size:14px}summary{cursor:pointer;color:var(--blue);font-weight:600}
+#outages{max-height:175px;overflow:auto}#outages p{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-bottom:1px solid var(--line)}
+.activity{margin-top:18px}.version{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:15px}
+.version button,#tls{padding:5px 10px;font-size:13px}
+.notice label{align-items:flex-start;margin-top:8px;font-weight:600}
+.notice input{flex-shrink:0;margin-top:3px}
+@media(max-width:640px){.metrics{grid-template-columns:1fr 1fr}.metrics>div:nth-child(3){padding:0;border:0}#outages p{display:block}.metrics b{font-size:21px}}
+@media(prefers-color-scheme:dark){
+ :root{color-scheme:dark;color:#e1ebfb;background:#0e1725;--blue:#81b6ff;--green:#5ae0c3;--muted:#a8bad1;--line:#2f4158}
+ header,section,dialog,#feedback:not(:empty),input:not([type=checkbox]),select,button{background:#182538;border-color:#354962}
+ .hero,.repairHead{background:linear-gradient(115deg,#142841,#1e395a);border-color:#304b6c}
+ .art{opacity:.68}.legend b,#message,.repairHead p{color:#d4e5f9}
+ button:hover,.tabs .selected{background:#2a405c}
+ button.primary{background:#2268d5;border-color:#397fe7}
+ .tabs{background:#101c2b}.plain{background:none}
+ .test,#events div{border-color:var(--line)}.warn{color:#ffbd69}
+ .notice,.badge.info{background:#46331e;color:#ffd896}.badge.ok{background:#153d36;color:#89e8cb}
+ .badge.warn{background:#4a2029;color:#ffacb5}#error,#forget{color:#ffa8a8}
+}
 </style>
 </head>
 <body>
@@ -120,7 +143,18 @@ input[type=checkbox]{width:16px;height:16px;accent-color:var(--blue);margin:0}
 <div class="test"><svg class="ico"><use href="#shield"/></svg>校园网认证<span id="portal">—</span></div>
 <div class="test"><svg class="ico"><use href="#globe"/></svg>互联网<span id="internet">—</span></div>
 </section></div>
-<section><div class="split"><h2>连接记录</h2><small>本次运行 · 最近 20 条</small></div><div id="events"></div></section>
+<section><div class="split"><h2>网络质量</h2><small id="sample">等待采样</small></div>
+<div class="metrics">
+<div><small>平均延迟</small><b id="latency">—</b></div>
+<div><small>探测丢包率</small><b id="loss">—</b></div>
+<div><small>近 24 小时掉线</small><b id="drops">—</b></div>
+<div><small>累计中断时长</small><b id="duration">—</b></div>
+</div>
+<details><summary id="recovered">查看断网记录</summary>
+<div id="outages"></div><small>仅统计指定网络的监测时段，显示近 30 天最新 20 条。休眠与退出会结束本段计时。丢包来自外网 ICMP 探测，服务器可能限制响应。</small></details>
+</section>
+<section class="activity"><div class="split"><h2>连接记录</h2><small>本次运行 · 最近 20 条</small></div><div id="events"></div></section>
+<div class="version"><small id="version"></small><button id="checkVersion">检查更新</button><button id="install" class="primary" hidden>更新并重启</button><small id="updateMsg" role="status"></small></div>
 <footer class="split"><span id="mode">每 30 秒检测一次</span><button class="plain" id="exit">退出程序</button></footer>
 </main>
 <main id="troubleshoot" hidden>
@@ -139,9 +173,13 @@ input[type=checkbox]{width:16px;height:16px;accent-color:var(--blue);margin:0}
 <label>宿舍运营商<select id="carrier" required><option value="">请选择</option><option value="联通">中国联通</option><option value="移动">中国移动</option><option value="校园网">仅普通校园网（无需选择运营商）</option></select></label>
 <label>宿舍 Wi-Fi 名称（选填）<input id="dorm" maxlength="32" placeholder="填写 Windows 已保存的网络名称"></label>
 <label><input id="school" type="checkbox">允许连接学校 Wi-Fi（NTY）</label>
-<label><input id="auto" type="checkbox">断线后自动连接 Wi-Fi 并登录校园网</label>
+<label><input id="auto" type="checkbox">断线与唤醒后自动重连并登录校园网</label>
 <label><input id="startup" type="checkbox">登录 Windows 后在后台启动</label>
-<p class="notice">账号和密码由 Windows 在本机加密保存。学校认证接口使用 HTTP 明文传输，请仅添加可信网络。普通校园网将自动省略运营商后缀。</p>
+<label><input id="heal" type="checkbox">自动重连时按需续租 IP 和刷新 DNS 缓存</label>
+<label><input id="notify" type="checkbox">仅在重连失败需要处理时通知我</label>
+<label><input id="updates" type="checkbox">每天自动检查 GitHub 新版本</label>
+<div class="notice">账号由 Windows 在本机加密保存。默认仅通过证书验证成功的 HTTPS 发送密码。<div class="row"><button id="tls" type="button">检测 HTTPS</button><span id="tlsStatus" role="status"></span></div>
+<label><input id="allow_http" type="checkbox">允许校内 HTTP 明文登录。我了解密码可能被窃听或记录，仅在可信网络使用。</label></div>
 <p id="error" role="alert"></p>
 <div class="split"><button type="button" class="plain" id="forget">清除账号</button><button class="primary right" id="save">保存并应用</button></div>
 </form></dialog>
@@ -174,13 +212,14 @@ function plot(d){
  const c=$('graph'),w=c.clientWidth,h=c.clientHeight,k=devicePixelRatio,g=c.getContext('2d')
  c.width=w*k;c.height=h*k;g.scale(k,k)
  const max=Math.max(1,...points.map(p=>Math.max(p.rxRate,p.txRate)))*1.15
- g.font='12px Segoe UI, Microsoft YaHei';g.fillStyle='#6a7d96'
+ const dark=matchMedia('(prefers-color-scheme: dark)').matches
+ g.font='12px Segoe UI, Microsoft YaHei';g.fillStyle=dark?'#a8bad1':'#6a7d96'
  for(let i=0;i<4;i++){
   const y=9+i*(h-34)/3
-  g.strokeStyle='#e7edf5';g.beginPath();g.moveTo(0,y);g.lineTo(w,y);g.stroke()
+  g.strokeStyle=dark?'#304259':'#e7edf5';g.beginPath();g.moveTo(0,y);g.lineTo(w,y);g.stroke()
  }
  g.fillText('60 秒前',0,h-3);g.fillText('30 秒前',w/2-20,h-3);g.fillText('现在',w-26,h-3)
- for(const [field,color] of [['rxRate','#1b66da'],['txRate','#089782']]){
+ for(const [field,color] of [['rxRate',dark?'#81b6ff':'#1b66da'],['txRate',dark?'#5ae0c3':'#089782']]){
   g.beginPath();g.strokeStyle=color;g.lineWidth=2
   let last=0
   for(const p of points){
@@ -192,7 +231,34 @@ function plot(d){
  }
  if(!points.length)g.fillText(d.ssid?'正在采集网速…':'等待 Wi-Fi 连接',w/2-43,h/2)
 }
+function duration(sec){
+ if(sec<60)return sec+' 秒'
+ if(sec<3600)return Math.floor(sec/60)+' 分 '+sec%60+' 秒'
+ return Math.floor(sec/3600)+' 小时 '+Math.floor(sec%3600/60)+' 分'
+}
+function quality(d){
+ const q=d.quality||{},h=d.history
+ $('sample').textContent=q.count?'近 '+q.count+' 次 Ping · 每 5 秒采样':'等待外网探测'
+ $('latency').textContent=q.latency==null?'—':q.latency+' ms'
+ $('loss').textContent=q.loss==null?'—':q.loss+'%'
+ $('drops').textContent=h.count+' 次'
+ $('duration').textContent=duration(h.seconds)
+ $('recovered').textContent='查看断网记录 · 近 24 小时恢复 '+h.recovered+' 次'
+ $('outages').replaceChildren(...h.rows.map(r=>{
+  const p=document.createElement('p'),s=document.createElement('span')
+  s.textContent=r.result+' · '+duration(r.end-r.start)
+  p.append(new Date(r.start*1000).toLocaleString('zh-CN')+'　'+r.reason,s)
+  return p
+ }))
+ if(!h.rows.length)$('outages').textContent='监测期间暂无断网记录'
+ $('version').textContent='CampusLink v'+d.update.version
+ if(!$('install').disabled&&!$('checkVersion').disabled){
+  $('updateMsg').textContent=d.update.message
+  $('install').hidden=!d.update.available
+ }
+}
 function render(d){
+ quality(d)
  const ready=!!d.settings.user,ok=d.internet==='可访问',auth=d.portal==='已认证'
  $('title').textContent=!d.ssid?'Wi-Fi 未连接':d.portal==='未认证'?'校园网待登录':ok?'网络已连接':d.internet==='检测中'?'正在检测网络':'网络连接异常'
  $('message').textContent=d.message
@@ -200,7 +266,7 @@ function render(d){
  $('action').textContent=ready?'立即重连':d.settings.names?'填写登录账号':'设置自动连接'
  $('repair').disabled=d.busy&&ready;$('check').disabled=d.busy
  $('last').textContent=d.busy?'检测中…':d.checked+' 更新'
- $('mode').textContent=[d.settings.startup?'静默启动已注册':'静默启动未注册',d.settings.auto?'Wi-Fi 自动重连已开启':'Wi-Fi 自动重连未开启',!ready?'网页认证待填写账号':d.settings.auto?'网页自动认证已开启':'网页自动认证未开启','关闭网页后继续运行'].join(' · ')
+ $('mode').textContent=[d.settings.startup?'静默启动已注册':'静默启动未注册',d.settings.auto?'自动重连已开启':'自动重连未开启',!ready?'网页认证待填写账号':d.settings.allow_http?'允许 HTTP 登录':'仅 HTTPS 登录','关闭网页后可从托盘打开'].join(' · ')
  for(const name of ['ssid','signal','portal','internet'])$(name).textContent=d[name]||'—'
  $('portal').className=auth?'good':d.portal==='未认证'?'warn':'muted'
  $('internet').className=ok?'good':'warn'
@@ -224,6 +290,8 @@ function settings(){
  $('dorm').value=first?(data.ssid==='NTY'?'':data.ssid):s.names.find(n=>n!=='NTY')||''
  $('school').checked=first||s.names.includes('NTY')
  $('auto').checked=first||s.auto;$('startup').checked=first||s.startup
+ for(const id of ['heal','notify','updates'])$(id).checked=s[id]!==false
+ $('allow_http').checked=!!s.allow_http;$('tlsStatus').textContent=''
  $('forget').hidden=first;$('error').textContent='';$('dialog').showModal()
 }
 $('settings').onclick=settings
@@ -233,10 +301,28 @@ $('form').onsubmit=async e=>{
  e.preventDefault();$('save').disabled=true
  const f={}
  for(const id of ['user','password','carrier','dorm'])f[id]=$(id).value
- for(const id of ['auto','startup','school'])f[id]=$(id).checked
+ for(const id of ['auto','startup','school','heal','notify','updates','allow_http'])f[id]=$(id).checked
  try{await api('save',f);$('dialog').close();toast('设置已保存，正在检测连接')}
  catch(err){$('error').textContent=err.message}
  finally{$('save').disabled=false}
+}
+$('tls').onclick=async()=>{
+ $('tls').disabled=true;$('tlsStatus').textContent='检测中…'
+ try{$('tlsStatus').textContent=(await api('https')).message}
+ catch(e){$('tlsStatus').textContent=e.message}
+ finally{$('tls').disabled=false}
+}
+$('checkVersion').onclick=async()=>{
+ $('checkVersion').disabled=true;$('updateMsg').textContent='正在检查…'
+ try{const r=await api('updates');$('updateMsg').textContent=r.message;$('install').hidden=!r.available}
+ catch(e){toast(e.message)}
+ finally{$('checkVersion').disabled=false}
+}
+$('install').onclick=async()=>{
+ if(!confirm('将从 GitHub 下载并校验 CampusLink 新版，随后替换程序并重启。是否继续？'))return
+ $('install').disabled=$('checkVersion').disabled=true;$('updateMsg').textContent='正在下载并校验…'
+ try{await api('install');stopped=true;clearTimeout(timer);$('updateMsg').textContent='已安装，正在重启。可关闭此页面。'}
+ catch(e){toast(e.message);$('install').disabled=$('checkVersion').disabled=false}
 }
 $('forget').onclick=async()=>{
  if(!confirm('清除本机账号和密码，同时关闭自动启动？'))return
