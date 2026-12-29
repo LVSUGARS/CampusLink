@@ -1,0 +1,51 @@
+name: 问题反馈（已脱敏）
+description: 反馈校园网重连、VPN 兼容、断网修复或界面问题
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **隐私提醒**：请勿填写或上传你的学号、校园网密码、个人宿舍 Wi-Fi 真实名称、本机面板链接令牌或未脱敏的 `ipconfig` / `netsh` 原始输出。
+  - type: input
+    id: version
+    attributes:
+      label: CampusLink 版本与系统版本
+      placeholder: 例如：v1.1.0 · Windows 11 24H2 x64
+    validations:
+      required: true
+  - type: dropdown
+    id: network
+    attributes:
+      label: 所处网络环境
+      options:
+        - 教学区 NTY
+        - 宿舍宽带（中国联通）
+        - 宿舍宽带（中国移动）
+        - 其他网络 / 手机热点
+    validations:
+      required: true
+  - type: dropdown
+    id: vpn
+    attributes:
+      label: 是否开启 VPN 或本机代理软件
+      options:
+        - 未开启
+        - 开启了系统代理
+        - 开启了 VPN / TUN 虚拟网卡
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: 问题现象与复现步骤
+      placeholder: 描述发生了什么、四段式链路轨卡在哪个环节、以及「测试自动登录」或「断网修复」的提示（请先隐藏个人信息）。
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: 脱敏确认
+      options:
+        - label: 我确认以上内容及截图不包含学号、密码、个人 Wi-Fi 名称和面板令牌
+          required: true

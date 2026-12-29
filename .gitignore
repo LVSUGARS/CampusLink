@@ -13,6 +13,10 @@ outages.json
 outages.tmp
 *.exe.previous
 gemini-ui.html
+GEMINI_HANDOFF.md
+auth_pause.json
+auth_pause.tmp
+SHA256SUMS.txt
 hosts-*.bak
 .env
 .env.*

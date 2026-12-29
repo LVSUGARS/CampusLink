@@ -300,5 +300,225 @@ class UpdateTests(unittest.TestCase):
             self.assertIsNone(updates.release()[1])
 
 
+class V11StabilityTests(unittest.TestCase):
+    def test_healthy_primary_probe_skips_fallbacks(self):
+        with patch.object(campus, "probe_endpoint", return_value=dict(state="ok", code=200, portal_redirect=False, detail="访问正常")) as pe:
+            res = campus.check_internet()
+            self.assertTrue(res["ok"])
+            self.assertFalse(res["degraded"])
+            self.assertEqual(pe.call_count, 1)
+
+    def test_single_probe_failure_uses_fallback_without_false_offline(self):
+        cfg = dict(names=["NTY"], carrier="联通", user="u1", password="p1", auto=True, allow_http=True, heal=True)
+        st = dict(app.state, events=[], attempts=0, failure="")
+        side = [
+            dict(state="error", code=None, portal_redirect=False, detail="超时"),
+            dict(state="ok", code=204, portal_redirect=False, detail="访问正常"),
+        ]
+        with patch.object(campus, "probe_endpoint", side_effect=side), \
+                patch.object(campus, "wifi", return_value=("NTY", "WLAN", "90%")), \
+                patch.object(campus, "status", return_value={"result": 1}), \
+                patch.object(campus, "detect_route", return_value=dict(mode="direct", vpn=False, vpn_names=[], proxy=False, proxy_reachable=None, detail="系统直连")), \
+                patch.object(campus, "login") as login, \
+                patch.object(diagnostics, "auto_repair") as repair, \
+                patch.object(app, "config", cfg), patch.object(app, "state", st), \
+                patch.object(app, "history", None), patch.object(app, "tray", None):
+            app.probe("auto")
+            self.assertEqual(st["internet"], "可访问")
+            self.assertTrue(st["probes"]["degraded"])
+            login.assert_not_called()
+            repair.assert_not_called()
+
+    def test_captive_redirect_distinguished_from_online(self):
+        side = [
+            dict(state="redirect", code=302, portal_redirect=True, detail="重定向至认证页"),
+            dict(state="redirect", code=302, portal_redirect=True, detail="重定向至认证页"),
+            dict(state="redirect", code=302, portal_redirect=True, detail="重定向至认证页"),
+        ]
+        with patch.object(campus, "probe_endpoint", side_effect=side):
+            res = campus.check_internet()
+            self.assertFalse(res["ok"])
+            self.assertEqual(res["state"], "redirect")
+            self.assertTrue(res["redirect"])
+
+    def test_vpn_coexistence_and_no_background_repair_on_vpn(self):
+        cfg = dict(names=["NTY"], carrier="联通", user="u1", password="p1", auto=True, heal=True)
+        vpn_route = dict(mode="vpn", vpn=True, vpn_names=["WireGuard"], proxy=False, proxy_reachable=None, detail="VPN 隧道已开启")
+        st = dict(app.state, events=[], attempts=0, failure="")
+        with patch.object(campus, "wifi", return_value=("NTY", "WLAN", "90%")), \
+                patch.object(campus, "status", return_value={"result": 1}), \
+                patch.object(campus, "detect_route", return_value=vpn_route), \
+                patch.object(campus, "check_internet", return_value=dict(ok=True, state="ok", used="msft", degraded=False, redirect=False, results=[], detail="ok")), \
+                patch.object(app, "config", cfg), patch.object(app, "state", st), \
+                patch.object(app, "history", None):
+            app.probe("auto")
+            self.assertEqual(st["portal"], "已认证")
+            self.assertEqual(st["internet"], "可访问")
+            self.assertIn("VPN", st["message"])
+
+        # VPN 外网异常时不触发后台物理网卡修复
+        st_bad = dict(app.state, ssid="NTY", alias="WLAN", portal="已认证", internet="检测失败", route=vpn_route, message="vpn fail")
+        with patch.object(app, "state", st_bad), patch.object(app, "config", cfg), \
+                patch.object(app, "history"), patch.object(app, "tray"), \
+                patch.object(app, "failures", 2), patch.object(app, "last_repair", 0), \
+                patch.object(diagnostics, "auto_repair") as repair:
+            app.after_probe("auto")
+            repair.assert_not_called()
+
+    def test_indeterminate_fault_never_blames_without_evidence(self):
+        cfg = dict(names=["NTY"], carrier="联通", user="u1", password="p1", auto=True)
+        st = dict(app.state, events=[], attempts=0, failure="")
+        with patch.object(campus, "wifi", return_value=("NTY", "WLAN", "85%")), \
+                patch.object(campus, "status", side_effect=OSError("timeout")), \
+                patch.object(campus, "detect_route", return_value=dict(mode="direct", vpn=False, vpn_names=[], proxy=False, proxy_reachable=None, detail="系统直连")), \
+                patch.object(campus, "check_dns", return_value=dict(ok=True, ms=12, detail="ok")), \
+                patch.object(campus, "check_internet", return_value=dict(ok=False, state="failed", used="", degraded=False, redirect=False, results=[], detail="失败")), \
+                patch.object(app, "config", cfg), patch.object(app, "state", st), \
+                patch.object(app, "history", None):
+            app.probe("auto")
+            self.assertEqual(st["internet"], "无法判断")
+            self.assertIn("暂时无法判断", st["message"])
+            for banned in ("欠费", "运营商", "学校服务器"):
+                self.assertNotIn(banned, st["message"])
+
+    def test_ping_blocked_while_http_online_marks_probe_limited(self):
+        st = dict(ssid="NTY", internet="可访问")
+        stop = app.threading.Event()
+        calls = 0
+
+        def fake_ping():
+            nonlocal calls
+            calls += 1
+            if calls >= 2:
+                stop.set()
+            return None
+
+        with patch.object(monitoring, "ping", side_effect=fake_ping), \
+                patch.object(stop, "wait", side_effect=lambda _: stop.is_set()):
+            monitoring.sample(st, stop)
+        self.assertTrue(st["quality"]["limited"])
+        self.assertEqual(st["internet"], "可访问")
+
+    def test_login_test_already_online_and_guarded_submission(self):
+        form = dict(user="24001", password="secret", carrier="联通", dorm="Dorm", school=True, allow_http=False)
+        with patch.object(campus, "wifi", return_value=("NTY", "WLAN", "90%")), \
+                patch.object(campus, "status", return_value={"result": 1}), \
+                patch.object(campus, "login") as login:
+            res = app.test_login(form)
+            self.assertEqual(res["status"], "already_online")
+            self.assertIn("尚未验证新密码", res["message"])
+            login.assert_not_called()
+
+        # 未认证且 HTTPS 校验失败，未授权 HTTP 时绝不发送密码
+        with patch.object(campus, "wifi", return_value=("NTY", "WLAN", "90%")), \
+                patch.object(campus, "status", return_value={"result": 0}), \
+                patch.object(campus, "secure_status", return_value=(None, "HTTPS 证书校验失败")), \
+                patch.object(campus, "login") as login:
+            res = app.test_login(form)
+            self.assertEqual(res["status"], "https_blocked")
+            self.assertIn("未发送密码", res["message"])
+            login.assert_not_called()
+
+        # 明确授权 HTTP 后仅提交一次并复查认证与外网
+        form_http = dict(form, allow_http=True)
+        with patch.object(campus, "wifi", return_value=("NTY", "WLAN", "90%")), \
+                patch.object(campus, "status", side_effect=[{"result": 0}, {"result": 1}]), \
+                patch.object(campus, "secure_status", return_value=(None, "HTTPS 证书校验失败")), \
+                patch.object(campus, "login", return_value=True) as login, \
+                patch.object(campus, "online", return_value=True), \
+                patch.object(app.time, "sleep"):
+            res = app.test_login(form_http)
+            self.assertTrue(res["ok"])
+            self.assertEqual(res["status"], "success")
+            login.assert_called_once()
+
+    def test_login_test_wifi_only_and_wrong_wifi(self):
+        form_wifi_only = dict(user="", password="", carrier="校园网", dorm="", school=True, allow_http=False)
+        with patch.object(campus, "wifi", return_value=("NTY", "WLAN", "92%")), \
+                patch.object(campus, "login") as login:
+            res = app.test_login(form_wifi_only)
+            self.assertTrue(res["ok"])
+            self.assertEqual(res["status"], "wifi_only_ok")
+            login.assert_not_called()
+
+        form = dict(user="24001", password="secret", carrier="联通", dorm="Dorm", school=True, allow_http=True)
+        with patch.object(campus, "wifi", return_value=("PhoneHotspot", "WLAN", "92%")), \
+                patch.object(campus, "login") as login:
+            res = app.test_login(form)
+            self.assertFalse(res["ok"])
+            self.assertEqual(res["status"], "wrong_wifi")
+            login.assert_not_called()
+
+    def test_rejection_persists_across_restart_without_plaintext(self):
+        cfg = dict(names=["NTY"], carrier="联通", user="24001", password="wrong-password", auto=True, allow_http=True)
+        st = dict(app.state, events=[], attempts=0, failure="")
+        with TemporaryDirectory() as folder, patch.object(app, "HOME", Path(folder)), \
+                patch.object(app, "config", cfg), patch.object(app, "state", st), \
+                patch.object(app, "history", None), \
+                patch.object(campus, "wifi", return_value=("NTY", "WLAN", "90%")), \
+                patch.object(campus, "status", return_value={"result": 0}), \
+                patch.object(campus, "login", side_effect=campus.LoginError("学号或密码不正确")), \
+                patch.object(campus, "online", return_value=False):
+            app.probe("auto")
+            self.assertEqual(st["attempts"], 3)
+            pause_file = Path(folder) / "auth_pause.json"
+            self.assertTrue(pause_file.exists())
+            raw = pause_file.read_text(encoding="utf-8")
+            self.assertNotIn("wrong-password", raw)
+            self.assertNotIn("24001", raw)
+
+            # 模拟重启后重新加载：相同凭据应保持暂停，不重复提交
+            st.update(attempts=0, failure="")
+            self.assertTrue(app._load_auth_pause(cfg))
+            self.assertEqual(st["attempts"], 3)
+
+            # 更换密码后不再命中旧暂停记录
+            st.update(attempts=0, failure="")
+            self.assertFalse(app._load_auth_pause(dict(cfg, password="new-password")))
+            self.assertEqual(st["attempts"], 0)
+
+    def test_transient_backoff_cap_and_resume_reset(self):
+        with patch.object(app, "transient_errors", 0):
+            self.assertEqual(app._backoff_interval(), 30)
+        with patch.object(app, "transient_errors", 2):
+            self.assertEqual(app._backoff_interval(), 120)
+        with patch.object(app, "transient_errors", 10):
+            self.assertEqual(app._backoff_interval(), 300)
+        with patch.object(app, "transient_errors", 4), patch.object(app, "history"), patch.object(app, "wake"):
+            app.power("resume")
+            self.assertEqual(app.transient_errors, 0)
+
+    def test_hosts_backup_list_and_restore_validation(self):
+        with TemporaryDirectory() as folder:
+            home = Path(folder)
+            (home / "hosts-20261228-101010.bak").write_text("old", encoding="utf-8")
+            (home / "hosts-20261229-203000.bak").write_text("new", encoding="utf-8")
+            (home / "random.txt").write_text("ignore", encoding="utf-8")
+            items = diagnostics.list_backups(home)
+            self.assertEqual([i["name"] for i in items], ["hosts-20261229-203000.bak", "hosts-20261228-101010.bak"])
+            with self.assertRaises(ValueError):
+                diagnostics.restore_hosts(home, "..\\evil.bak")
+            with patch.object(diagnostics, "elevated", return_value="操作完成，请重新检查") as elev:
+                msg = diagnostics.restore_hosts(home, "hosts-20261229-203000.bak")
+                self.assertIn("已从备份", msg)
+                self.assertIn("hosts-20261229-203000.bak", elev.call_args.args[1])
+
+    def test_tray_recovers_after_error_and_stops_cleanly(self):
+        from tray import Tray
+        t = Tray(lambda: None, lambda: None, lambda _: None, lambda: None)
+        calls = 0
+
+        def fake_once():
+            nonlocal calls
+            calls += 1
+            if calls == 1:
+                raise RuntimeError("transient explorer crash")
+            t.stopping = True
+
+        with patch.object(t, "_run_once", side_effect=fake_once), patch("tray.time.sleep"):
+            t.run()
+        self.assertEqual(calls, 2)
+
+
 if __name__ == "__main__":
     unittest.main()

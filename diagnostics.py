@@ -84,7 +84,7 @@ def proxy():
         if match and 0 < int(match[1]) < 65536:
             try:
                 with socket.create_connection(("127.0.0.1", int(match[1])), timeout=1):
-                    return "info", "本机代理端口可连接，请确认代理软件正常"
+                    return "info", "本机代理/VPN 端口可连接，运行正常（不视为故障）"
             except OSError:
                 return "warn", "本机代理端口不通，请启动代理软件或关闭手动代理"
         return "info", "已设置手动代理，请确认代理服务器可用"
@@ -235,7 +235,40 @@ def auto_repair(background_alias=None):
     return after, detail
 
 
-def repair(action, home):
+HOSTS_BACKUP_RE = re.compile(r"^hosts-\d{8}-\d{6}\.bak$")
+
+
+def list_backups(home):
+    if not home or not Path(home).is_dir():
+        return []
+    files = sorted(
+        (p for p in Path(home).iterdir() if p.is_file() and HOSTS_BACKUP_RE.fullmatch(p.name)),
+        key=lambda p: p.name,
+        reverse=True,
+    )
+    return [dict(name=p.name, size=p.stat().st_size, path=str(p)) for p in files[:10]]
+
+
+def restore_hosts(home, name=""):
+    backups = list_backups(home)
+    if not backups:
+        raise ValueError("尚未找到可恢复的 HOSTS 备份文件")
+    target_name = name or backups[0]["name"]
+    if not HOSTS_BACKUP_RE.fullmatch(target_name):
+        raise ValueError("备份文件名无效")
+    src = Path(home) / target_name
+    if not src.is_file():
+        raise ValueError("指定的 HOSTS 备份不存在")
+    src_ps = str(src).replace("'", "''")
+    dst_ps = str(HOSTS).replace("'", "''")
+    command = f"Copy-Item -LiteralPath '{src_ps}' -Destination '{dst_ps}' -Force"
+    result = elevated(PS, '-NoProfile -NonInteractive -Command "' + command + '"')
+    if result.startswith("操作完成"):
+        return f"已从备份 {target_name} 恢复 HOSTS，请重新检查"
+    return result
+
+
+def repair(action, home, backup_name=""):
     # 操作固定，网页不能指定命令、路径或网卡参数。
     if action == "proxy":
         os.startfile("ms-settings:network-proxy")
@@ -248,6 +281,8 @@ def repair(action, home):
         shutil.copyfile(HOSTS, backup)
         subprocess.Popen([SYSTEM / "notepad.exe", HOSTS])
         return "已打开 HOSTS，备份位于 " + str(backup)
+    elif action == "restore-hosts":
+        return restore_hosts(home, backup_name)
     elif action == "flush":
         return elevated(SYSTEM / "ipconfig.exe", "/flushdns")
     elif action in ("dhcp", "dns"):

@@ -17,26 +17,47 @@ class Tray:
         self.power, self.exit_app = power, exit_app
         self.text = "正在检测网络"
         self.hwnd = None
+        self.icon = None
         self.pending = ""
         self.resumed = 0
+        self.stopping = False
+        self.class_registered = False
 
     def start(self):
+        self.stopping = False
         self.thread = threading.Thread(target=self.run, daemon=True)
         self.thread.start()
 
-    def run(self):
+    def _run_once(self):
         cls = gui.WNDCLASS()
         cls.hInstance = win32api.GetModuleHandle(None)
         cls.lpszClassName = "CampusLinkTray"
         cls.lpfnWndProc = self.dispatch
         self.recreate = gui.RegisterWindowMessage("TaskbarCreated")
-        gui.RegisterClass(cls)
+        if not self.class_registered:
+            try:
+                gui.RegisterClass(cls)
+            except gui.error:
+                pass
+            self.class_registered = True
         self.icon = gui.LoadImage(0, str(Path(__file__).with_name("app.ico")), wc.IMAGE_ICON,
                                   24, 24, wc.LR_LOADFROMFILE)
         self.hwnd = gui.CreateWindow(cls.lpszClassName, "校园网助手", 0, 0, 0, 0, 0, 0, 0,
                                      cls.hInstance, None)
         self.refresh(gui.NIM_ADD)
         gui.PumpMessages()
+
+    def run(self):
+        while not self.stopping:
+            try:
+                self._run_once()
+                if self.stopping:
+                    break
+            except Exception:
+                self.hwnd = None
+                if self.stopping:
+                    break
+                time.sleep(2)
 
     def update(self, text, alert=""):
         self.text = text
@@ -102,6 +123,7 @@ class Tray:
         return 0
 
     def close(self):
+        self.stopping = True
         if self.hwnd:
             gui.PostMessage(self.hwnd, wc.WM_CLOSE, 0, 0)
             self.thread.join(2)

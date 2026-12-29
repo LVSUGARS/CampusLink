@@ -10,10 +10,24 @@ import socket
 import ssl
 import subprocess
 import time
+import urllib.error
+import urllib.request
 from urllib.parse import urlencode, quote, unquote
+import winreg
+
+import psutil
 
 PORTAL = "192.168.138.198"
 CARRIERS = {"联通": "@unicom", "移动": "@cmcc", "校园网": ""}
+PROBES = (
+    ("msft", "微软探测", "http://www.msftconnecttest.com/connecttest.txt", 200, b"Microsoft Connect Test"),
+    ("miui", "备用探测 1", "http://connect.rom.miui.com/generate_204", 204, b""),
+    ("hicloud", "备用探测 2", "http://connectivitycheck.platform.hicloud.com/generate_204", 204, b""),
+)
+VPN_PATTERN = re.compile(
+    r"(?:vpn|wireguard|tailscale|wintun|clash|mihomo|sing[-_ ]?box|openvpn|zerotier|v2ray|nekobox|\btun\d*\b|\btap[-_ ]|ppp)",
+    re.I,
+)
 
 
 def wlan(*args):
@@ -173,13 +187,204 @@ def login(ssid, alias, data, config):
     return True
 
 
-def online():
-    conn = http.client.HTTPConnection("www.msftconnecttest.com", timeout=5)
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def _read_proxy_settings():
     try:
-        conn.request("GET", "/connecttest.txt", headers={"Cache-Control": "no-cache"})
-        with conn.getresponse() as response:
-            return response.status == 200 and response.read(64).strip() == b"Microsoft Connect Test"
-    except (OSError, http.client.HTTPException):
-        return False
-    finally:
-        conn.close()
+        with winreg.OpenKey(
+            winreg.HKEY_CURRENT_USER,
+            r"Software\Microsoft\Windows\CurrentVersion\Internet Settings",
+        ) as reg:
+            values = {
+                k.lower(): v
+                for k, v, _ in (
+                    winreg.EnumValue(reg, i) for i in range(winreg.QueryInfoKey(reg)[1])
+                )
+            }
+    except OSError:
+        return {}
+    return values
+
+
+def detect_route(physical_alias=""):
+    """区分直连、系统代理和 VPN 虚拟网卡，不把正常 VPN 或代理判为故障。"""
+    vpn_names = []
+    try:
+        stats = psutil.net_if_stats()
+        addrs = psutil.net_if_addrs()
+        for name, st in stats.items():
+            if not st.isup or name == physical_alias:
+                continue
+            if VPN_PATTERN.search(name):
+                has_ip = any(
+                    a.family == socket.AF_INET and not a.address.startswith("169.254.")
+                    for a in addrs.get(name, ())
+                )
+                if has_ip:
+                    vpn_names.append(name)
+    except (OSError, psutil.Error):
+        pass
+
+    options = _read_proxy_settings()
+    proxy_enabled = bool(options.get("proxyenable"))
+    proxy_server = str(options.get("proxyserver") or "").strip()
+    pac_url = str(options.get("autoconfigurl") or "").strip()
+    proxy_active = proxy_enabled or bool(pac_url)
+    proxy_reachable = None
+
+    if proxy_enabled and proxy_server:
+        target = proxy_server
+        if "=" in target:
+            parts = dict(item.split("=", 1) for item in target.split(";") if "=" in item)
+            target = parts.get("http") or parts.get("https") or next(iter(parts.values()), "")
+        match = re.fullmatch(r"(?:https?://)?(?:127\.0\.0\.1|localhost):(\d{1,5})", target.strip(), re.I)
+        if match and 0 < int(match[1]) < 65536:
+            try:
+                with socket.create_connection(("127.0.0.1", int(match[1])), timeout=0.8):
+                    proxy_reachable = True
+            except OSError:
+                proxy_reachable = False
+
+    if vpn_names:
+        mode = "vpn"
+        detail = f"VPN 隧道已开启（{vpn_names[0]}）"
+    elif proxy_enabled:
+        mode = "proxy"
+        if proxy_reachable is False:
+            detail = "本机系统代理端口不可达"
+        elif proxy_reachable is True:
+            detail = "系统代理运行中（本地端口可达）"
+        else:
+            detail = "已启用系统代理"
+    elif pac_url:
+        mode = "proxy"
+        detail = "正在使用代理自动配置脚本"
+    else:
+        mode = "direct"
+        detail = "系统直连"
+
+    return dict(
+        mode=mode,
+        vpn=bool(vpn_names),
+        vpn_names=vpn_names[:3],
+        proxy=proxy_active,
+        proxy_reachable=proxy_reachable,
+        detail=detail,
+    )
+
+
+def check_dns():
+    """单独检查系统域名解析，主备域名均尝试。"""
+    for host in ("www.msftconnecttest.com", "connect.rom.miui.com"):
+        started = time.monotonic()
+        try:
+            socket.getaddrinfo(host, 80)
+            ms = max(1, round((time.monotonic() - started) * 1000))
+            return dict(ok=True, ms=ms, detail=f"域名解析正常（{ms} ms）")
+        except OSError:
+            continue
+    return dict(ok=False, ms=None, detail="域名解析失败")
+
+
+def probe_endpoint(url, expected_status, expected_body, timeout=3.5):
+    """单点外网 HTTP 探测，不静默跟随重定向，区分认证页劫持与真实连通。"""
+    opener = urllib.request.build_opener(_NoRedirect())
+    req = urllib.request.Request(
+        url,
+        headers={
+            "Cache-Control": "no-cache",
+            "Pragma": "no-cache",
+            "User-Agent": "CampusLink/1.1",
+        },
+    )
+    try:
+        with opener.open(req, timeout=timeout) as resp:
+            code = getattr(resp, "status", resp.getcode())
+            body = resp.read(2048)
+    except urllib.error.HTTPError as err:
+        code = err.code
+        location = (err.headers.get("Location") or "") if err.headers else ""
+        if code in (301, 302, 303, 307, 308):
+            portal_hit = bool(re.search(r"192\.168\.138\.198|drcom|eportal", location, re.I))
+            return dict(
+                state="redirect",
+                code=code,
+                portal_redirect=portal_hit,
+                detail="重定向至认证页" if portal_hit else f"HTTP {code} 重定向",
+            )
+        return dict(state="abnormal", code=code, portal_redirect=False, detail=f"HTTP {code} 异常响应")
+    except (OSError, http.client.HTTPException, urllib.error.URLError):
+        return dict(state="error", code=None, portal_redirect=False, detail="连接超时或不可达")
+
+    if code == expected_status and (not expected_body or body.strip() == expected_body):
+        return dict(state="ok", code=code, portal_redirect=False, detail="访问正常")
+
+    lower = body.lower()
+    if (
+        PORTAL.encode() in lower
+        or b"drcom" in lower
+        or b"nanjingtiedao" in lower
+        or b"http-equiv=\"refresh\"" in lower
+        or b"http-equiv='refresh'" in lower
+    ):
+        return dict(state="redirect", code=code, portal_redirect=True, detail="返回认证页内容")
+    return dict(state="abnormal", code=code, portal_redirect=False, detail=f"HTTP {code} 内容异常")
+
+
+def check_internet():
+    """多源低开销外网检测：主探测通过时只发 1 次请求，失败时再按序查独立备用地址。"""
+    results = []
+    for probe_id, label, url, expected_status, expected_body in PROBES:
+        res = probe_endpoint(url, expected_status, expected_body)
+        entry = dict(id=probe_id, label=label, **res)
+        results.append(entry)
+        if res["state"] == "ok":
+            primary_failed = len(results) > 1
+            return dict(
+                ok=True,
+                state="ok",
+                used=probe_id,
+                degraded=primary_failed,
+                redirect=False,
+                results=results,
+                detail="备用探测通过（主探测暂时受限）" if primary_failed else "多源外网访问正常",
+            )
+
+    if any(r["state"] == "redirect" for r in results):
+        portal_redirect = any(r.get("portal_redirect") for r in results)
+        return dict(
+            ok=False,
+            state="redirect",
+            used="",
+            degraded=False,
+            redirect=True,
+            portal_redirect=portal_redirect,
+            results=results,
+            detail="外网请求被重定向至认证页" if portal_redirect else "外网请求被重定向",
+        )
+    if any(r["state"] == "abnormal" for r in results):
+        return dict(
+            ok=False,
+            state="abnormal",
+            used="",
+            degraded=False,
+            redirect=False,
+            results=results,
+            detail="外网返回异常响应",
+        )
+    return dict(
+        ok=False,
+        state="failed",
+        used="",
+        degraded=False,
+        redirect=False,
+        results=results,
+        detail="主备外网探测均失败",
+    )
+
+
+def online():
+    return bool(check_internet()["ok"])

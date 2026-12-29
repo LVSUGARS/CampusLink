@@ -23,25 +23,42 @@ def ping():
         api.IcmpCloseHandle(handle)
 
 
-def sample(state):
+def sample(state, stop_event=None):
     samples = []
-    while True:
-        ssid = state["ssid"]
-        if ssid and state["internet"] == "可访问":
+    icmp_error = False
+    while not (stop_event and stop_event.is_set()):
+        ssid = state.get("ssid", "")
+        if ssid and state.get("internet") == "可访问":
             try:
                 value = ping()
-                if ssid == state["ssid"]:
+                icmp_error = False
+                if ssid == state.get("ssid", ""):
                     samples = [*samples[-11:], value]
             except OSError:
+                icmp_error = True
                 samples = []
         else:
+            icmp_error = False
             samples = []
         received = [x for x in samples if x is not None]
-        state["quality"] = dict(count=len(samples), latency=round(sum(received)/len(received)) if received else None,
-                                loss=round(100*(1-len(received)/len(samples)), 1) if samples else None)
-        time.sleep(5)
-        if ssid != state["ssid"]:
+        limited = bool(
+            state.get("internet") == "可访问"
+            and (icmp_error or (len(samples) >= 2 and not received))
+        )
+        state["quality"] = dict(
+            count=len(samples),
+            latency=round(sum(received) / len(received)) if received else None,
+            loss=round(100 * (1 - len(received) / len(samples)), 1) if samples else None,
+            limited=limited,
+        )
+        if stop_event:
+            if stop_event.wait(5):
+                break
+        else:
+            time.sleep(5)
+        if ssid != state.get("ssid", ""):
             samples = []
+            icmp_error = False
 
 
 class History:

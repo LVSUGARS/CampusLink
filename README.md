@@ -1,52 +1,114 @@
 # CampusLink 校园网助手
 
-为南京铁道职业技术学院校园网编写的 Windows 桌面工具。独立开发，未获学校官方背书。适配 NTY 和接入校园网的宿舍 Wi-Fi，仅用于本人有权使用的网络与账号。
+![Platform](https://img.shields.io/badge/Platform-Windows%2010%2F11%20x64-0ea5e9?style=flat-square)
+![Python](https://img.shields.io/badge/Python-3.12-38bdf8?style=flat-square)
+![Version](https://img.shields.io/badge/Release-v1.1.0-10b981?style=flat-square)
+![License](https://img.shields.io/badge/License-MIT-6366f1?style=flat-square)
 
-## 使用
+为**南京铁道职业技术学院（NJTS）**校园网编写的 Windows 桌面守护工具。一次配置后随系统登录静默驻留托盘，在断线、睡眠唤醒或切换宿舍/教学区 Wi-Fi 时自动恢复联网；故障时优先自愈，仅在需要本人处理时提醒。
 
-1. 将 Windows x64 压缩包完整解压到固定目录，双击 `CampusLink.exe`。默认浏览器会打开本机面板，不需要安装 Python。
-2. 先通过 Windows 保存目标 Wi-Fi，再打开「连接设置」。选择运营商，核对 NTY 和宿舍 Wi-Fi 名称，移除不信任的网络。
-3. 填写学号与校园网密码，点击「检测 HTTPS」。程序默认只通过证书校验成功的 HTTPS 接口提交凭据。如果校方接口不可用，程序会暂停登录，直到用户明确允许 HTTP。两项凭据都留空可仅重连 Wi-Fi。宿舍宽带账号需要事先按学校要求完成绑定。
-4. 勾选自动重连和后台启动，保存后检查面板底部状态。登录 Windows 后静默启动，不弹浏览器。再次双击程序打开面板，关闭网页后后台继续运行。
+> 独立开源开发，未获学校官方背书。仅适配 `NTY` 与接入校园网的宿舍 Wi-Fi，请仅用于本人有权使用的网络与账号。
 
-默认每 30 秒检查一次。已连接其他 Wi-Fi 时不会主动切换。只有指定网络上学校接口明确返回未认证时才会尝试登录。若登录被拒绝，请核对账号和运营商，保存或点击「立即重连」后重试。
+---
 
-## 后台与监测
+## 界面预览
 
-- 左击通知区图标打开面板，右击可立即重连或退出。Windows 唤醒后立即检测。认证被拒绝或连接持续异常时，同一故障最多通知一次。系统的勿扰设置可能隐藏横幅。
-- 面板跟随系统深浅色设置。外网可用时约每 5 秒向 Windows 联网检测域名发送一次 ICMP 探测。延迟为近 12 次探测中收到回复的平均值，丢包率为未收到回复的比例。VPN 和目标服务器限速均可能影响结果。
-- 断网统计以监测到的状态变化为准，实际掉线时间可能早于检测时间。只记录指定网络的中断，休眠或退出会结束计时。近 30 天最多保存 500 条，只含时间、原因分类和结果。面板显示最近 20 条与近 24 小时汇总。
-- 自动修复需开启自动重连。在指定 Wi-Fi 连续两轮外网检测失败时，按需续租异常的 DHCP 地址、刷新 DNS 缓存，间隔至少 10 分钟。后台不申请管理员权限，也不修改静态 IP。未认证时优先处理登录。
+面板采用纯本地离线单文件实现（仅监听 `127.0.0.1` 随机端口），断网时仍可正常打开；支持**深空暗色 / 实验钛白浅色 / 跟随系统**三态切换与窄窗口自适应。
 
-「断网修复」可检查网卡、IPv4 地址、DHCP、DNS、HOSTS、Winsock、系统代理与环境变量。「一键修复」按检查结果选择启动客户端服务、续租动态地址或刷新 DNS 缓存，可能出现 Windows 管理员授权提示。它不会自动重置 Winsock，也不会清除代理、HOSTS 或环境变量。
+| 状态遥测 · 深空暗色 | 状态遥测 · 实验钛白 |
+| :---: | :---: |
+| ![状态遥测深色界面](docs/screenshots/status-dark.png) | ![状态遥测浅色界面](docs/screenshots/status-light.png) |
 
-## 本机数据和限制
+| 断网修复 · Windows 八项诊断矩阵 | 连接设置 · 账号验证与传输安全 |
+| :---: | :---: |
+| ![断网修复诊断矩阵](docs/screenshots/diagnostics.png) | ![连接设置与测试自动登录](docs/screenshots/settings.png) |
 
-- 面板仅监听 `127.0.0.1` 的随机端口。配置保存在 `%LOCALAPPDATA%\NJTSCampusLink`，使用当前用户的 Windows DPAPI 加密。同一 Windows 账号下运行的程序仍可能访问这些数据。
-- 学校状态查询使用校内 HTTP 接口，账号登录会先检查 HTTPS。允许 HTTP 后，凭据可能在传输途中或服务器日志中暴露。Wi-Fi 名称和页面特征无法证明服务器身份。请只在可信网络上使用。断网统计保存在本机 `outages.json`，清除账号同时移除这些记录。
-- 通过当前用户注册表 Run 项 `NJTSCampusLink` 调用 `CampusLink.exe --background`。移动程序后重新保存设置。若系统禁用了启动项，需在 Windows 的「启动应用」中核对。开机登录 Windows 前不会运行。
-- 如需停用，取消勾选并保存。卸载时先「清除账号」，再「退出程序」，最后删除程序目录。若做过 HOSTS 备份，可自行核对并移除本机配置目录中的备份。
+*(以上截图均来自脱敏后的本地演示环境，不含个人账号、宿舍 Wi-Fi 或真实网络信息。)*
 
-## 更新
+---
 
-联网后启动检查，之后每 24 小时检查一次。可在设置中关闭，或使用面板的「检查更新」。仅从 [LVSUGARS/CampusLink 的正式版本](https://github.com/LVSUGARS/CampusLink/releases) 获取更新。私有测试期间需在本机安装 GitHub CLI，并由有权限的账号登录。安装包不含 GitHub 令牌。
+## 核心特性
 
-点击「更新并重启」确认安装。程序校验版本、文件大小和 GitHub 提供的 SHA-256 摘要。原程序保存在同目录 `CampusLink.exe.previous`，回退时请先退出程序，再将备份恢复为原文件名。摘要校验不等同于发行者数字签名。
+### 1. 多源外网容错与 VPN 共存
+- **分环节独立判断**：将 Wi-Fi、校内认证、DNS 解析、系统代理/VPN 路径与多源外网探测拆开展示，一眼定位卡在哪个环节。
+- **低开销防误判**：正常联网时仅发起 1 次主探测；主探测受限时自动按序查独立备用地址，不报断网、不重登、不触发修复。
+- **区分探测受限与真断网**：Ping 不通但 HTTP 网页正常时仅标注「探测受限」；严格区分认证页跳转、异常响应与真实连通。
+- **VPN / 代理友好**：校内认证通过 `IP_UNICAST_IF` 绑定至物理 WLAN 网卡，外网探测遵循当前系统代理/VPN 路径；不把正常虚拟网卡或本机代理判为故障，后台修复也不会改动代理和 VPN。
+- **不作无依据归因**：校内与外网均无明确回复时如实显示「暂时无法判断」，给出可执行排查步骤。
 
-## 开发与构建
+### 2. 受控自动登录与传输保护
+- **测试自动登录**：位于账号设置旁，先预检目标网络、运营商模板、凭据完整性和 HTTPS 状态；已在线时诚实提示「当前已认证，尚未验证新密码」，**绝不主动注销现有会话**。
+- **严格 TLS 优先**：默认仅在学校认证页 HTTPS 证书校验通过时发送密码，禁止无提示降级；若校方接口证书不可用，需由用户知情确认并显式勾选后才允许校内 HTTP 登录。
+- **支持仅重连 Wi-Fi**：学号与密码同时留空时仅重连指定 Wi-Fi，不向学校提交任何凭据。
+- **防锁号持久化保护**：明确账号被拒后暂停自动提交，并以不含明文的凭据指纹持久化暂停状态，重启应用也不会反复提交错误密码；临时超时采用带上限的指数退避重试。
 
-开发环境为 Windows 11 x64、CPython 3.12。以下命令在项目根目录用 PowerShell 运行。
+### 3. 后台守护、断网统计与系统托盘
+- 登录 Windows 后通过当前用户 Run 项静默启动，不弹出浏览器窗口；关闭网页后后台持续守护，左击托盘图标可随时重开面板，右击可立即重连或彻底退出。
+- 睡眠唤醒、切换 Wi-Fi（如宿舍切到 `NTY`）即时复查；已连接手机热点或其他 Wi-Fi 时绝不抢占。
+- 单轮故障最多系统通知一次，恢复连接后自动重置提醒状态；连续掉线合并计为一次，自动排除休眠和退出时段，保留近 30 天记录。
+
+### 4. Windows 八项只读体检与安全修复
+- 只读扫描：物理网卡、IPv4 地址与网关、DHCP 服务、DNS 服务与解析、HOSTS 文件、Winsock 目录、系统代理与环境变量。
+- **安全边界**：一键修复仅按需启动 DHCP/DNS 服务、续租当前物理网卡动态 IP 或刷新 DNS 缓存；绝不自动重置 Winsock，不覆盖静态 IP、VPN、系统代理、HOSTS 或环境变量。
+- **可回滚备份**：查看 HOSTS 前自动在配置目录生成时间戳备份，并在面板底部提供一键恢复入口。
+
+### 5. 校验式应用内更新
+- 仅从固定仓库 [LVSUGARS/CampusLink Releases](https://github.com/LVSUGARS/CampusLink/releases) 检查正式版，安装前核对版本号、文件大小与 **SHA-256 摘要**（注：摘要校验不等同于发行者代码签名），原程序自动备份为 `CampusLink.exe.previous`。
+
+---
+
+## 快速开始
+
+1. 前往 [Releases](https://github.com/LVSUGARS/CampusLink/releases) 下载最新 `CampusLink-Windows.zip` 并完整解压到固定目录，双击 `CampusLink.exe`（无需安装 Python）。
+2. 先通过 Windows 系统连接并保存一次目标 Wi-Fi（`NTY` 或宿舍 Wi-Fi），确认 Windows 位置权限允许读取 Wi-Fi 名称。
+3. 在面板切换到「连接设置」：选择运营商、核对信任的 Wi-Fi 名称、填写学号与密码（留空则仅重连 Wi-Fi），点击「检测 HTTPS」与「测试自动登录」核验。
+4. 开启「登录 Windows 后在后台静默启动」与「断线与唤醒后自动重连」，点击「保存并应用」即可。
+
+---
+
+## 隐私与本机数据
+
+- **仅本机回环监听**：面板监听 `127.0.0.1` 随机端口，采用随机访问令牌与严格 `Content-Security-Policy` 防护。
+- **本机加密存储**：配置存于 `%LOCALAPPDATA%\NJTSCampusLink\settings.bin`，使用当前 Windows 用户的 DPAPI 加密，不上传任何服务器。
+- **最小化记录**：`outages.json` 仅保存断网时间、原因分类与恢复结果；`auth_pause.json` 仅存凭据 SHA-256 指纹用于防重启重复提交，不含明文账号密码。
+- **完整卸载**：先在「连接设置」点击「清除账号」（同时移除登录自启、凭据与统计），再「退出程序」，最后删除程序目录即可。
+
+更多安全说明见 [SECURITY.md](SECURITY.md)，版本变更记录见 [CHANGELOG.md](CHANGELOG.md)。
+
+---
+
+## 从源码开发与构建
+
+开发环境：Windows 10/11 x64、Python 3.12。在项目根目录使用 PowerShell 执行：
 
 ```powershell
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-.\.venv\Scripts\python.exe -m unittest -v
+.\.venv\Scripts\python.exe -B -m unittest -v
 .\.venv\Scripts\python.exe -m PyInstaller --noconfirm CampusLink.spec
 Compress-Archive -Path dist\CampusLink.exe,使用说明.txt,LICENSE,licenses -DestinationPath CampusLink-Windows.zip -Force
 ```
 
-入口为 `app.py`，本机面板为 `index.html`，校园网适配和 Windows 诊断分别在 `campus.py`、`diagnostics.py`。请勿提交学号、密码、个人 Wi-Fi、面板地址或网络诊断原始输出。发布前请阅读[检查清单](RELEASE.md)。
+| 文件 | 主要职责 |
+|---|---|
+| `app.py` | 本机回环面板接口、DPAPI 配置、巡检退避、测试登录、通知与修复调度 |
+| `campus.py` | Wi-Fi 连接、校内认证、DNS、VPN/代理路径识别与多源外网检测 |
+| `diagnostics.py` | Windows 八项只读诊断、分级修复与 HOSTS 备份/恢复 |
+| `monitoring.py` / `tray.py` | ICMP 网络质量采样、掉线统计、系统托盘与电源事件守护 |
+| `updates.py` / `CampusLink.spec` | GitHub 正式版更新、SHA-256 摘要校验、进程接替与打包配置 |
+| `index.html` | 纯本地离线科技遥测面板（单文件 HTML/CSS/JS） |
+| `test_campus.py` | 40 项单元测试与稳定性回归套件 |
 
-## 许可
+---
 
-项目原创代码和文档采用 [MIT](LICENSE)。分发副本或实质性代码时请保留版权和许可声明。依赖沿用各自许可，见 [licenses](licenses)。分发 Windows 包时请一并保留这些文件。
+## 开源协议与第三方许可
+
+本项目原创代码与文档基于 **[MIT License](LICENSE)** 开源。分发副本、修改版本或打包产物时，请一并保留 [LICENSE](LICENSE) 与 [licenses/](licenses/) 目录下的第三方许可声明。
+
+| 组件 | 用途 | 许可证 | 许可文本 |
+|---|---|---|---|
+| **CampusLink** | 本项目原创源码与文档 | MIT License | [LICENSE](LICENSE) |
+| **CPython (Python 3.12)** | 运行时与标准库 | PSF License Version 2 | [licenses/Python.txt](licenses/Python.txt) |
+| **psutil** | 网卡流量、接口与 Windows 服务检测 | BSD 3-Clause License | [licenses/psutil.txt](licenses/psutil.txt) |
+| **pywin32** | Windows DPAPI、托盘、电源事件与 UAC 调用 | PSF License | [pywin32-win32.txt](licenses/pywin32-win32.txt) · [pywin32-com.txt](licenses/pywin32-com.txt) · [pywin32-pythonwin.txt](licenses/pywin32-pythonwin.txt) |
+| **PyInstaller** | Windows 单文件可执行程序打包 | GPL-2.0 with Bootloader Exception | [licenses/PyInstaller.txt](licenses/PyInstaller.txt) |
