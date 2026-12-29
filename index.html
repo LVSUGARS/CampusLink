@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>校园网助手 · 南京铁道职业技术学院</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}
+:root{font:15px/1.55 "Microsoft YaHei UI","Microsoft YaHei",sans-serif;color:#172f4c;background:#f3f6fb;--blue:#165ac9;--green:#07816a;--muted:#5b718d;--line:#dce5ef}
+body,h1,h2,p{margin:0}button,input,select{font:inherit;color:inherit}
+button{display:inline-flex;align-items:center;justify-content:center;gap:7px;border:1px solid #cfdaea;background:white;border-radius:9px;cursor:pointer;font-weight:600;padding:9px 16px;white-space:nowrap;font-size:14px}
+button:hover{background:#f0f6ff;border-color:#95b6ed}button.primary{background:var(--blue);color:white;border-color:var(--blue)}button.primary:hover{background:#104eaf}button:disabled{opacity:.6;cursor:wait}
+.plain{border:0;background:none;color:var(--muted);font-weight:400;padding:8px}
+button svg,.ico{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+header{background:white;border-bottom:1px solid var(--line)}
+main,header>div{max-width:1112px;padding:0 26px;margin:auto}
+header>div,.row,.split,.legend{display:flex;align-items:center;gap:12px}
+header>div{height:77px}.brand{background:#155aca;color:white;display:grid;place-items:center;width:39px;height:39px;border-radius:12px}.brand svg{width:29px;height:29px}
+h1{font-size:21px;letter-spacing:.5px}.school{font-size:14px;color:var(--muted);border-left:1px solid var(--line);padding-left:15px;margin-left:4px}
+.right{margin-left:auto}.split{justify-content:space-between}.muted,small{color:var(--muted);font-size:13px}
+main{padding-top:26px;padding-bottom:24px}
+.hero,section,dialog{background:white;border:1px solid var(--line);border-radius:18px;box-shadow:0 3px 8px #21497504}
+.hero{isolation:isolate;position:relative;overflow:hidden;background:linear-gradient(105deg,#fafeff 8%,#e7f3ff 60%,#d9ecff);padding:28px 32px;border-color:#cfdef4}
+.art{position:absolute;bottom:0;right:0;width:53%;height:auto;z-index:-1}
+.status{display:flex;align-items:center;gap:11px;font-size:30px;font-weight:700;letter-spacing:.5px;line-height:1.4}
+.dot{display:inline-block;width:11px;height:11px;border-radius:50%;background:currentColor;box-shadow:0 0 0 5px #ffffffc0;margin:0 5px}
+.good{color:var(--green)}.warn{color:#a96006}.blue{color:var(--blue)}
+#message{margin:7px 0 21px;color:#456180;font-size:14px;max-width:57%}
+.grid{display:grid;grid-template-columns:1.6fr 1fr;gap:18px;margin:18px 0}
+section{padding:21px 24px;min-width:0}
+h2{font-size:17px;letter-spacing:.2px}
+.legend{margin:16px 0 6px;gap:28px;flex-wrap:wrap}
+.legend b{font:600 23px/1.35 "Segoe UI",sans-serif;color:#172f4c;margin-left:6px;font-variant-numeric:tabular-nums}
+canvas{width:100%;height:143px;display:block}
+.test{display:flex;align-items:center;gap:10px;padding:13px 0;border-bottom:1px solid #edf1f7;font-size:14px}.test:last-child{border-bottom:0;padding-bottom:0}.test span:last-child{margin-left:auto;font-weight:600;max-width:62%;overflow-wrap:anywhere;text-align:right}
+.test svg{color:var(--muted)}.test:first-of-type{margin-top:6px}
+#events{max-height:160px;overflow:auto;margin-top:10px;font-size:14px}
+#events div{padding:9px 0;border-top:1px solid #ecf1f7;display:flex;gap:18px}
+time{color:var(--muted);font:14px/1.55 Consolas,monospace}
+footer{margin-top:13px;color:var(--muted);font-size:13px}
+dialog{width:min(460px,95vw);padding:24px;color:inherit;max-height:94vh;box-shadow:0 20px 80px #10356833}
+dialog::backdrop{background:#102f5266}
+form{display:grid;gap:13px}label{display:block;font-size:14px;font-weight:600}input:not([type=checkbox]),select{margin-top:5px;width:100%;height:40px;border-radius:7px;border:1px solid #becddd;background:white;padding:0 11px;font-weight:400}
+label:has([type=checkbox]){display:flex;align-items:center;gap:6px;font-weight:400}
+input[type=checkbox]{width:16px;height:16px;accent-color:var(--blue);margin:0}
+.notice{font-size:13px;background:#fff6e5;padding:10px 12px;color:#77511d;border-radius:8px}
+#error{color:#ab312b;font-size:13px}#error:empty{display:none}
+#forget{color:#a03833}
+#toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:#173657;color:white;padding:10px 20px;border-radius:10px;z-index:2}
+[hidden]{display:none!important}
+@media(max-width:780px){.grid{grid-template-columns:1fr}.school{display:none}.art{width:55%;opacity:.35}.hero{padding:22px}.status{font-size:25px}#message{max-width:100%}main,header>div{padding-left:15px;padding-right:15px}header>div{height:66px}h1{font-size:18px}section{padding:18px}.legend{gap:16px}.legend b{font-size:19px}.row{gap:8px}button{padding:9px 12px}.hero .row{flex-wrap:wrap}footer.split{align-items:flex-start;gap:4px}#last{font-size:12px}.brand{width:34px;height:34px}}
+.tabs{display:flex;gap:5px;margin-left:auto;padding:4px;background:#eef3fa;border-radius:11px}
+.tabs button{background:transparent;color:var(--muted);border:0;padding:7px 14px}
+.tabs .selected{color:var(--blue);background:white;box-shadow:0 1px 4px #1b39631c}
+.repairHead{background:#e7f2ff;padding:22px 24px;border:1px solid #cedff6;border-radius:16px;margin-bottom:16px}
+.repairHead h2{font-size:22px;margin-bottom:5px}
+.repairHead p{font-size:14px;color:#516984}
+.checkrow{display:grid;grid-template-columns:160px 1fr 86px 124px;gap:14px;align-items:center;padding:14px 0;font-size:14px;border-top:1px solid var(--line)}
+.checkrow:first-child{border:0}.checkrow button{padding:6px 9px;font-size:13px}
+.checkrow .muted{overflow-wrap:anywhere}.checkrow strong{display:flex;gap:9px;align-items:center}
+.num{font:13px Consolas,monospace;color:#68819e}.checkrow .badge{font-size:13px;border-radius:7px;padding:4px 10px;background:#f1f4f8;color:#56718e;justify-self:start}
+.badge.ok{background:#e5f7f1;color:#00755e}.badge.warn{background:#ffeded;color:#b32e30}.badge.info{background:#fff2da;color:#975700}
+#toolsList{padding:4px 24px}#feedback{margin:0 0 14px;overflow-wrap:anywhere}
+.repairHead{flex-wrap:wrap}.repairHead .row{flex-wrap:wrap}
+#feedback:not(:empty){background:white;padding:12px 16px;border-left:4px solid var(--blue);border-radius:8px;font-size:14px}
+@media(max-width:920px){.school{display:none}.checkrow{grid-template-columns:130px 1fr 78px 108px;gap:8px}}
+@media(max-width:640px){header>div{height:auto;flex-wrap:wrap;padding-top:12px;padding-bottom:10px}.tabs{order:4;width:100%}.tabs button{flex:1}#settings{margin-left:auto}.checkrow{grid-template-columns:1fr 108px}.checkrow .badge{grid-area:1/2;justify-self:end}.checkrow .muted{grid-area:2/1}.repairHead{padding:15px;flex-wrap:wrap}#toolsList{padding:5px 14px}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="wifi" viewBox="0 0 24 24"><path d="M2 8Q12 -1 22 8M5.5 12Q12 6 18.5 12M9 16Q12 13 15 16"/><circle cx="12" cy="19.5" r=".8"/></symbol>
+<symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></symbol>
+<symbol id="shield" viewBox="0 0 24 24"><path d="M12 2l8 3v6q0 7-8 11-8-4-8-11V5zM8.5 11.5l2.5 2.5 5-5"/></symbol>
+<symbol id="cycle" viewBox="0 0 24 24"><path d="M20 10a8 8 0 0 0-14-4L3 9m0-6v6h6m-5 5a8 8 0 0 0 14 4l3-3m0 6v-6h-6"/></symbol>
+<symbol id="tools" viewBox="0 0 24 24"><path d="M21 5l-4 4-3-3 4-4a6 6 0 0 0-8 8l-7 7a2.8 2.8 0 0 0 4 4l7-7a6 6 0 0 0 7-9Z"/></symbol>
+<symbol id="sliders" viewBox="0 0 24 24"><path d="M3 7h5m4 0h9M3 17h9m4 0h5"/><circle cx="10" cy="7" r="2"/><circle cx="14" cy="17" r="2"/></symbol>
+</defs></svg>
+<header><div>
+<div class="brand"><svg class="ico"><use href="#wifi"/></svg></div><h1>校园网助手</h1><span class="school">南京铁道职业技术学院</span>
+<nav class="tabs"><button id="overview" class="selected">网络监测</button><button id="trouble"><svg><use href="#tools"/></svg>断网修复</button></nav>
+<button id="settings"><svg><use href="#sliders"/></svg>连接设置</button>
+</div></header>
+<main id="dashboard">
+<div class="hero">
+<svg viewBox="0 0 550 212" class="art" aria-hidden="true">
+<defs><linearGradient id="train" x2="0" y2="1"><stop stop-color="#fff"/><stop offset=".6" stop-color="#f9fcff"/><stop offset="1" stop-color="#96bee9"/></linearGradient><pattern id="window" width="31" height="16" patternUnits="userSpaceOnUse"><rect x="2" y="1" width="24" height="12" rx="4" fill="#2f65a9"/></pattern></defs>
+<circle cx="380" cy="106" r="86" fill="#f3faff"/>
+<path d="M20 190L164 130L198 139L270 102L310 116L396 68L440 88L510 50L560 72V220H10" fill="#c5dffb"/>
+<path d="M121 170L256 123L310 139L368 109L425 119L524 82L560 92V216H120" fill="#a7caf2"/>
+<g stroke="#79a7d9" fill="none"><path d="M171 161V86h69m-69 25 34-25M427 145V35h89m-89 35 46-35" stroke-width="3"/><path d="M21 124L171 86Q290 97 427 35Q500 43 550 31M25 132L550 47M216 88v12m38-12v7m64-18v8m28-15v10m130-43v21"/></g>
+<g transform="translate(14,36) rotate(-7 300 110)">
+<path d="M86 138H560v14H98Z" fill="#4a76ad"/>
+<path d="M560 74H255Q215 74 188 82Q131 98 83 127Q60 144 108 144H560Z" fill="url(#train)" stroke="#96bce9"/>
+<path d="M142 104Q190 79 226 81L211 99Q208 102 200 102Z" fill="#214e8e"/>
+<path d="M79 132Q132 125 170 119L257 108H555" stroke="#1461c7" stroke-width="6" fill="none"/>
+<path d="M87 136Q151 132 208 119L268 115H555" stroke="#2c94ca" stroke-width="2" fill="none"/>
+<path d="M119 119l24-5-10 6-20 3" fill="#ffcd6f"/>
+<rect x="273" y="91" width="280" height="17" fill="url(#window)" transform="translate(0 -7)"/>
+<g fill="none" stroke="#80a9d9"><rect x="238" y="82" width="20" height="54" rx="4"/><path d="M264 74v69m157-69v69" stroke-width="3"/></g>
+<path d="M3 152H560v8H3Z" fill="#4b7cb7"/><path d="M17 161H560v5H17Z" fill="#96bce1"/>
+</g>
+</svg>
+<div class="status" aria-live="polite"><i class="dot blue" id="dot"></i><span id="title">正在检测网络</span></div>
+<p id="message">正在获取网络状态…</p>
+<div class="row">
+<button class="primary" id="repair"><svg><use href="#wifi"/></svg><span id="action">立即重连</span></button>
+<button id="check"><svg><use href="#cycle"/></svg>重新检测</button>
+</div>
+</div>
+<div class="grid">
+<section><div class="split"><h2>实时网速</h2><small>无线网卡 · 最近 60 秒</small></div>
+<div class="legend"><span class="blue">↓ 下载 <b id="down">—</b> <small id="du"></small></span><span class="good">↑ 上传 <b id="up">—</b> <small id="uu"></small></span></div>
+<canvas id="graph" aria-label="最近一分钟上传和下载速度"></canvas>
+</section>
+<section><div class="split"><h2>网络诊断</h2><small id="last">正在检测</small></div>
+<div class="test"><svg class="ico"><use href="#wifi"/></svg>Wi-Fi<span id="ssid">—</span></div>
+<div class="test"><svg class="ico" viewBox="0 0 24 24"><path d="M4 20v-3m5 3v-7m5 7V9m5 11V5" stroke-width="3"/></svg>信号强度<span id="signal">—</span></div>
+<div class="test"><svg class="ico"><use href="#shield"/></svg>校园网认证<span id="portal">—</span></div>
+<div class="test"><svg class="ico"><use href="#globe"/></svg>互联网<span id="internet">—</span></div>
+</section></div>
+<section><div class="split"><h2>连接记录</h2><small>本次运行 · 最近 20 条</small></div><div id="events"></div></section>
+<footer class="split"><span id="mode">每 30 秒检测一次</span><button class="plain" id="exit">退出程序</button></footer>
+</main>
+<main id="troubleshoot" hidden>
+<div class="split repairHead"><div><h2>检测并修复断网问题</h2>
+<p id="summary" aria-live="polite">自动检查并按需启动服务、续租 IP 地址、刷新 DNS 缓存。</p></div>
+<div class="row"><button id="scan"><svg><use href="#cycle"/></svg><span id="scanLabel">全面检查</span></button>
+<button class="primary" id="autoFix"><svg><use href="#tools"/></svg><span id="fixLabel">一键修复</span></button></div></div>
+<p id="feedback" role="status" class="muted"></p>
+<section id="toolsList"></section>
+<p class="muted" style="margin-top:14px">一键修复可能需要 Windows 管理员授权。不会自动重置 Winsock 或改动代理、HOSTS 和环境变量。</p>
+</main>
+<dialog id="dialog"><form id="form">
+<div class="split"><h2>连接设置</h2><button type="button" class="plain" id="close" aria-label="关闭">✕</button></div>
+<label>校园网学号<input id="user" autocomplete="username" maxlength="80" placeholder="学号和密码都留空时仅重连 Wi-Fi"></label>
+<label>校园网密码<input id="password" type="password" autocomplete="new-password" maxlength="256"></label>
+<label>宿舍运营商<select id="carrier" required><option value="">请选择</option><option value="联通">中国联通</option><option value="移动">中国移动</option><option value="校园网">仅普通校园网（无需选择运营商）</option></select></label>
+<label>宿舍 Wi-Fi 名称（选填）<input id="dorm" maxlength="32" placeholder="填写 Windows 已保存的网络名称"></label>
+<label><input id="school" type="checkbox">允许连接学校 Wi-Fi（NTY）</label>
+<label><input id="auto" type="checkbox">断线后自动连接 Wi-Fi 并登录校园网</label>
+<label><input id="startup" type="checkbox">登录 Windows 后在后台启动</label>
+<p class="notice">账号和密码由 Windows 在本机加密保存。学校认证接口使用 HTTP 明文传输，请仅添加可信网络。普通校园网将自动省略运营商后缀。</p>
+<p id="error" role="alert"></p>
+<div class="split"><button type="button" class="plain" id="forget">清除账号</button><button class="primary right" id="save">保存并应用</button></div>
+</form></dialog>
+<div id="toast" hidden role="status"></div>
+<script>
+const $=id=>document.getElementById(id)
+if(location.hash){sessionStorage.key=location.hash.slice(1);history.replaceState(null,'','/')}
+let data,previous,timer,stopped=false,points=[],notice
+async function api(name,body={}){
+ const r=await fetch('/'+name,{method:'POST',headers:{'X-Panel-Key':sessionStorage.key||'','Content-Type':'application/json'},body:JSON.stringify(body)})
+ const result=await r.json()
+ if(!r.ok)throw Error(result.error||'请重新打开校园网助手')
+ return result
+}
+function toast(text){$('toast').textContent=text;$('toast').hidden=false;clearTimeout(notice);notice=setTimeout(()=>$('toast').hidden=true,3500)}
+function speed(n){return n>=1024?[(n/1024).toFixed(2),'MB/s']:[n.toFixed(1),'KB/s']}
+function plot(d){
+ const now=Date.now(),elapsed=previous?(now-previous.t)/1000:0
+ if(previous&&previous.ssid!==d.ssid)points=[]
+ const valid=elapsed>0&&elapsed<5&&previous.ssid===d.ssid&&d.rx!=null&&previous.rx!=null&&d.ssid
+ for(const [field,id,unit] of [['rx','down','du'],['tx','up','uu']]){
+  const v=valid?Math.max(0,(d[field]-previous[field])/elapsed/1024):null
+  const [num,u]=v==null?['—','']:speed(v)
+  $(id).textContent=num;$(unit).textContent=u
+  d[field+'Rate']=v
+ }
+ previous={...d,t:now}
+ points=points.filter(p=>now-p.t<=60000)
+ if(valid)points.push(previous)
+ const c=$('graph'),w=c.clientWidth,h=c.clientHeight,k=devicePixelRatio,g=c.getContext('2d')
+ c.width=w*k;c.height=h*k;g.scale(k,k)
+ const max=Math.max(1,...points.map(p=>Math.max(p.rxRate,p.txRate)))*1.15
+ g.font='12px Segoe UI, Microsoft YaHei';g.fillStyle='#6a7d96'
+ for(let i=0;i<4;i++){
+  const y=9+i*(h-34)/3
+  g.strokeStyle='#e7edf5';g.beginPath();g.moveTo(0,y);g.lineTo(w,y);g.stroke()
+ }
+ g.fillText('60 秒前',0,h-3);g.fillText('30 秒前',w/2-20,h-3);g.fillText('现在',w-26,h-3)
+ for(const [field,color] of [['rxRate','#1b66da'],['txRate','#089782']]){
+  g.beginPath();g.strokeStyle=color;g.lineWidth=2
+  let last=0
+  for(const p of points){
+   const x=w-w*(now-p.t)/60000,y=h-25-(h-34)*p[field]/max
+   if(p.t-last>5000)g.moveTo(x,y);else g.lineTo(x,y)
+   last=p.t
+  }
+  g.stroke()
+ }
+ if(!points.length)g.fillText(d.ssid?'正在采集网速…':'等待 Wi-Fi 连接',w/2-43,h/2)
+}
+function render(d){
+ const ready=!!d.settings.user,ok=d.internet==='可访问',auth=d.portal==='已认证'
+ $('title').textContent=!d.ssid?'Wi-Fi 未连接':d.portal==='未认证'?'校园网待登录':ok?'网络已连接':d.internet==='检测中'?'正在检测网络':'网络连接异常'
+ $('message').textContent=d.message
+ $('dot').className='dot '+(ok?'good':'warn')
+ $('action').textContent=ready?'立即重连':d.settings.names?'填写登录账号':'设置自动连接'
+ $('repair').disabled=d.busy&&ready;$('check').disabled=d.busy
+ $('last').textContent=d.busy?'检测中…':d.checked+' 更新'
+ $('mode').textContent=[d.settings.startup?'静默启动已注册':'静默启动未注册',d.settings.auto?'Wi-Fi 自动重连已开启':'Wi-Fi 自动重连未开启',!ready?'网页认证待填写账号':d.settings.auto?'网页自动认证已开启':'网页自动认证未开启','关闭网页后继续运行'].join(' · ')
+ for(const name of ['ssid','signal','portal','internet'])$(name).textContent=d[name]||'—'
+ $('portal').className=auth?'good':d.portal==='未认证'?'warn':'muted'
+ $('internet').className=ok?'good':'warn'
+ $('events').replaceChildren(...d.events.map(([time,msg])=>{
+  const row=document.createElement('div'),t=document.createElement('time')
+  t.textContent=time;row.append(t,msg);return row
+ }))
+ plot(d)
+}
+async function poll(){
+ if(stopped)return
+ try{data=await api('status');render(data)}
+ catch(e){$('title').textContent='面板连接已断开';$('message').textContent='请重新打开校园网助手。';$('dot').className='dot warn'}
+ if(!stopped)timer=setTimeout(poll,1000)
+}
+function settings(){
+ if(!data)return
+ const s=data.settings,first=!s.names
+ $('user').value=s.user||'';$('carrier').value=s.carrier||''
+ $('password').value='';$('password').placeholder=s.user?'留空保留已保存的密码':'请输入校园网密码'
+ $('dorm').value=first?(data.ssid==='NTY'?'':data.ssid):s.names.find(n=>n!=='NTY')||''
+ $('school').checked=first||s.names.includes('NTY')
+ $('auto').checked=first||s.auto;$('startup').checked=first||s.startup
+ $('forget').hidden=first;$('error').textContent='';$('dialog').showModal()
+}
+$('settings').onclick=settings
+$('close').onclick=()=>$('dialog').close()
+$('dialog').onclose=()=>$('password').value=''
+$('form').onsubmit=async e=>{
+ e.preventDefault();$('save').disabled=true
+ const f={}
+ for(const id of ['user','password','carrier','dorm'])f[id]=$(id).value
+ for(const id of ['auto','startup','school'])f[id]=$(id).checked
+ try{await api('save',f);$('dialog').close();toast('设置已保存，正在检测连接')}
+ catch(err){$('error').textContent=err.message}
+ finally{$('save').disabled=false}
+}
+$('forget').onclick=async()=>{
+ if(!confirm('清除本机账号和密码，同时关闭自动启动？'))return
+ try{await api('forget');$('dialog').close();toast('账号已清除')}catch(e){$('error').textContent=e.message}
+}
+for(const id of ['repair','check'])$(id).onclick=async()=>{
+ if(id==='repair'&&!data?.settings.user)return settings()
+ try{await api(id);toast(id==='repair'?'正在检查并重连校园网':'正在重新检测')}catch(e){toast(e.message)}
+}
+$('exit').onclick=async()=>{
+ if(!confirm('退出后将停止监测和重连。确定退出？'))return
+ try{await api('exit');stopped=true;clearTimeout(timer);$('dashboard').textContent='已退出校园网助手，可以关闭此页面。';$('settings').disabled=true;document.querySelector('nav').hidden=true}
+ catch(e){toast(e.message)}
+}
+const checks={
+ hardware:['网络硬件配置','物理网卡是否启用、网线或 Wi-Fi 是否连接'],
+ address:['网络连接配置','IPv4 地址和默认网关是否有效'],
+ dhcp:['DHCP 服务','客户端服务状态与自动获取地址设置'],
+ dns:['DNS 服务','客户端服务状态与域名解析'],
+ hosts:['HOSTS 文件','自定义域名映射和联网检测域名'],
+ lsp:['LSP 协议','Winsock 服务目录和 TCP 套接字基础检查'],
+ proxy:['IE 系统代理','手动代理、自动配置脚本和本机代理端口'],
+ env:['环境变量','系统网络工具路径和常用代理环境变量']
+}
+const operations={
+ adapters:['网卡设置'],services:['服务管理'],proxy:['代理设置'],env:['系统高级设置'],
+ hosts:['备份并查看','复制当前 HOSTS 到本机配置目录，再用记事本打开原文件。不会自动修改内容。'],
+ renew:['续租地址','为当前活动的物理网卡续租 DHCP 地址，网络可能短暂中断。'],
+ dhcp:['启动服务','尝试启动 Windows DHCP 客户端服务。'],
+ dns:['启动服务','尝试启动 Windows DNS 客户端服务。'],
+ flush:['刷新缓存','清除 Windows DNS 解析缓存。后续访问会重新查询域名。'],
+ winsock:['重置 Winsock','仅建议在确有网络协议故障时使用。重置系统 Winsock 目录可能影响 VPN 和其他网络软件，需自行重启电脑，部分软件可能需要重装。']
+}
+function tab(tools){
+ $('dashboard').hidden=tools;$('troubleshoot').hidden=!tools
+ $('overview').classList.toggle('selected',!tools);$('trouble').classList.toggle('selected',tools)
+}
+$('overview').onclick=()=>tab(false)
+$('trouble').onclick=()=>tab(true)
+function drawChecks(result={},busy=false){
+ $('toolsList').replaceChildren(...Object.entries(checks).map(([id,[name,hint]],i)=>{
+  const r=result[id],row=document.createElement('div')
+  row.className='checkrow'
+  row.innerHTML='<strong><span class="num"></span></strong><span class="muted"></span><span class="badge"></span><button></button>'
+  row.querySelector('strong').append(name)
+  row.querySelector('.num').textContent='0'+(i+1)
+  row.querySelector('.muted').textContent=r?.msg||hint
+  const badge=row.querySelector('.badge'),button=row.querySelector('button')
+  badge.textContent=busy?'检查中':r?({ok:'正常',info:'需核对',warn:'异常'})[r.level]:'待检查'
+  if(r)badge.classList.add(r.level)
+  button.hidden=!r
+  if(r){button.textContent=operations[r.action][0];button.onclick=()=>fix(r.action)}
+  return row
+ }))
+}
+async function scan(repair=false){
+ $('scan').disabled=$('autoFix').disabled=true
+ if(repair)$('fixLabel').textContent='修复中…'
+ else $('scanLabel').textContent='检查中…'
+ $('feedback').textContent=''
+ $('summary').textContent=repair?'正在检查网络并修复异常，请留意 Windows 授权提示…':'正在读取系统网络配置，请稍候…'
+ drawChecks({},true)
+ try{
+  const response=await api(repair?'auto-fix':'scan')
+  const result=repair?response.rows:response,rows=Object.values(result)
+  drawChecks(result)
+  $('summary').textContent=['正常','需核对','异常'].map((s,i)=>s+' '+rows.filter(r=>r.level===['ok','info','warn'][i]).length+' 项').join('　·　')
+  if(repair){
+   const access=response.online?'互联网可访问。':'外网检测未通过，请检查网卡、校园网认证或运营商服务。'
+   const pending=Object.keys(result).filter(k=>result[k].level==='warn').map(k=>checks[k][0])
+   $('feedback').textContent=response.message+' '+access+(pending.length?' 仍需处理的项目有'+pending.join('、')+'。':'')
+  }
+ }catch(e){drawChecks();$('summary').textContent=(repair?'修复未完成。':'检查失败。')+e.message}
+ finally{$('scan').disabled=$('autoFix').disabled=false;$('scanLabel').textContent='重新检查';$('fixLabel').textContent='一键修复'}
+}
+async function fix(action){
+ const [label,reason]=operations[action]
+ if(reason&&!confirm(reason+'\n\n确定要'+label+'吗？'))return
+ const buttons=document.querySelectorAll('#troubleshoot button')
+ buttons.forEach(b=>b.disabled=true)
+ $('feedback').textContent='正在执行“'+label+'”，如有管理员提示，请核对后再授权。'
+ try{
+  const result=await api('fix',{action})
+  if(result.message.startsWith('操作完成'))await scan()
+  $('feedback').textContent=result.message
+ }catch(e){$('feedback').textContent=e.message}
+ finally{buttons.forEach(b=>b.disabled=false)}
+}
+$('scan').onclick=()=>scan()
+$('autoFix').onclick=()=>scan(true)
+drawChecks()
+poll()
+</script>
+</body></html>
