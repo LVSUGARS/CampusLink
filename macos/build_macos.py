@@ -79,8 +79,8 @@ def main():
         info.update(
             {
                 "CFBundleDisplayName": "CampusLink (Beta)",
-                "CFBundleShortVersionString": "1.2.0-beta.1",
-                "CFBundleVersion": "120",
+                "CFBundleShortVersionString": "1.2.0-beta.2",
+                "CFBundleVersion": "121",
                 "LSUIElement": True,
                 "LSMinimumSystemVersion": "13.0",
                 "NSLocationUsageDescription": "CampusLink 需要读取当前 Wi-Fi 名称，仅在您指定的校园网（如 NTY 或宿舍 Wi-Fi）上自动认证。",
@@ -88,6 +88,10 @@ def main():
             }
         )
         plist_path.write_bytes(plistlib.dumps(info))
+
+    # PyInstaller signs before our plist edits. Seal the final bundle, keeping nested signatures.
+    subprocess.run(["/usr/bin/codesign", "--force", "--sign", "-", str(app_bundle)], check=True)
+    subprocess.run(["/usr/bin/codesign", "--verify", "--deep", "--strict", str(app_bundle)], check=True)
 
     arch = subprocess.check_output(["uname", "-m"], text=True).strip()
     archive_name = f"CampusLink-macOS-{arch}-beta.zip"

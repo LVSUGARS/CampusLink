@@ -88,6 +88,20 @@ def inspect_env():
     return "ok", "可找到系统网络工具，未发现常用代理变量"
 
 
+def _uses_dhcp(dev):
+    # Network service names can be renamed. Check the service for this interface only.
+    code, services, _ = _run(["/usr/sbin/networksetup", "-listnetworkserviceorder"], timeout=5)
+    if code or not re.fullmatch(r"en[0-9]+", dev):
+        return False
+    match = re.search(
+        rf"^\(\d+\) (.+)\n\(Hardware Port: [^\n]+, Device: {dev}\)$", services, re.M
+    )
+    if not match:
+        return False
+    code, out, _ = _run(["/usr/sbin/networksetup", "-getinfo", match[1]], timeout=5)
+    return code == 0 and out.strip().split("\n", 1)[0].strip() == "DHCP Configuration"
+
+
 def scan():
     rows = {}
 
@@ -98,6 +112,7 @@ def scan():
     ssid, _, _ = campus.wifi()
     ip = _ipv4_of(dev)
     gw = _default_gateway(dev)
+    dhcp = _uses_dhcp(dev)
 
     if ssid or ip:
         item("hardware", "ok", f"已连接物理网卡 {dev}", "adapters")
@@ -107,17 +122,14 @@ def scan():
     if ip and not ip.startswith("169.254.") and gw:
         item("address", "ok", f"{ip} · 网关 {gw}", "adapters")
     elif ssid or ip:
-        item("address", "warn", "缺少有效 IPv4 地址或默认网关", "renew")
+        item("address", "warn", "缺少有效 IPv4 地址或默认网关", "renew" if dhcp else "adapters")
     else:
         item("address", "info", "请先连接到网络", "adapters")
 
-    code_dhcp, out_dhcp, _ = _run(["/usr/sbin/networksetup", "-getinfo", "Wi-Fi"], timeout=5)
-    if code_dhcp == 0 and "DHCP Configuration" in out_dhcp:
-        item("dhcp", "ok", "DHCP 客户端服务运行中", "")
-    elif code_dhcp == 0 and out_dhcp:
-        item("dhcp", "info", "服务运行中，当前网卡使用静态地址", "adapters")
+    if dhcp:
+        item("dhcp", "ok", "当前 Wi-Fi 使用 DHCP")
     else:
-        item("dhcp", "ok", "DHCP 客户端运行中", "")
+        item("dhcp", "info", "静态地址或未能确认 DHCP，已保留原配置", "adapters")
 
     dns = campus.check_dns()
     if dns["ok"]:
@@ -130,7 +142,7 @@ def scan():
 
     try:
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM):
-            item("lsp", "ok", "Winsock 基础目录和 TCP 套接字检查通过", "")
+            item("lsp", "ok", "TCP 套接字检查通过", "")
     except OSError:
         item("lsp", "warn", "检查未完成，请手动核对", "adapters")
 
@@ -185,6 +197,8 @@ def repair(action, home, backup_name=""):
 
     if action == "renew":
         dev = campus.wifi_device()
+        if not _uses_dhcp(dev):
+            raise ValueError("静态地址或未能确认 DHCP，已保留原配置")
         code, _, _ = _run(
             [
                 "/usr/bin/osascript",
@@ -222,7 +236,7 @@ def auto_repair():
         msg = repair("flush", Path.home())
         if msg.startswith("操作完成"):
             steps.append("刷新 DNS 缓存")
-    if rows.get("address", {}).get("level") == "warn":
+    if rows.get("address", {}).get("action") == "renew":
         msg = repair("renew", Path.home())
         if msg.startswith("操作完成"):
             steps.append("续租 DHCP 地址")
