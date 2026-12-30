@@ -5,6 +5,14 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AndroidSetupTest {
+    @Test fun trafficUsesElapsedTimeAndRejectsCounterResets() {
+        val initial = TrafficCounters(200, 2048, 4096)
+        assertEquals(TrafficRate(2200, 1024f, 2048f), TrafficCounters(2200, 4096, 8192).since(initial))
+        assertNull(initial.since(initial))
+        assertNull(TrafficCounters(1200, 1024, 5000).since(initial))
+        assertNull(initial.since(TrafficCounters(100, -1, -1)))
+    }
+
     @Test fun wizardValidatesNetworksAndCredentialPairs() {
         val config = CampusConfig()
         assertNull(config.networkError())

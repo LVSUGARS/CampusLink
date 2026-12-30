@@ -458,6 +458,7 @@ private fun Overview(state: CampusUiState, dark: Boolean, navigate: (Page) -> Un
     if (!snap.busy && snap.message.isNotBlank() && snap.message != "校园网认证与多源外网检测均正常。") {
         Note(snap.message, Modifier.padding(horizontal = 6.dp))
     }
+    LiveTraffic()
     Sheet("连接详情") {
         val gatewayLabel = ui("网关")
         Detail(Icons.Rounded.Wifi, "无线网络", if (wifi.connected) "${wifi.signalPercent}%" else "未连接",
