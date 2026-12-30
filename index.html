@@ -577,10 +577,107 @@
       .guardian { padding:5px }
       header .actions { gap:4px }
     }
+    /* Launch Splash & Foreground-Only State Animations */
+    html.is-bg *,html.is-bg *::before,html.is-bg *::after { animation-play-state:paused!important; transition:none!important }
+    #launchSplash {
+      position:fixed; inset:0; z-index:40; display:grid; place-items:center;
+      background:
+        radial-gradient(ellipse 68% 52% at 50% 34%,color-mix(in srgb,var(--accent) 18%,transparent),transparent 70%),
+        color-mix(in srgb,var(--canvas) 90%,transparent);
+      backdrop-filter:blur(22px); -webkit-backdrop-filter:blur(22px);
+      transition:opacity .36s cubic-bezier(.22,1,.36,1), transform .36s cubic-bezier(.22,1,.36,1);
+    }
+    [data-theme=dark] #launchSplash {
+      background:
+        radial-gradient(ellipse 66% 52% at 50% 34%,rgba(42,165,255,.22),transparent 70%),
+        rgba(7,15,30,.92);
+    }
+    #launchSplash.is-leaving { opacity:0; transform:scale(1.03); pointer-events:none }
+    .splashCard { display:flex; flex-direction:column; align-items:center; gap:14px; text-align:center; padding:24px }
+    .splashLogo {
+      position:relative; width:84px; height:84px; border-radius:24px; display:grid; place-items:center;
+      background:linear-gradient(155deg,color-mix(in srgb,var(--paper) 96%,var(--sky)),color-mix(in srgb,var(--tint) 55%,var(--paper)));
+      box-shadow:0 18px 42px -12px color-mix(in srgb,var(--accent) 42%,transparent),inset 0 1px 0 #ffffffbb,0 0 0 1px color-mix(in srgb,var(--accent) 24%,var(--line));
+    }
+    [data-theme=dark] .splashLogo {
+      background:linear-gradient(155deg,#122946,#0a1729);
+      box-shadow:0 20px 48px -12px rgba(0,0,0,.78),0 0 32px -6px rgba(61,214,250,.32),inset 0 1px 0 rgba(255,255,255,.16),0 0 0 1px rgba(99,202,255,.28);
+    }
+    .splashLogo::before {
+      content:""; position:absolute; inset:-14px; border-radius:34px; pointer-events:none;
+      border:1.5px solid color-mix(in srgb,var(--accent) 42%,transparent); opacity:0;
+    }
+    .splashLogo svg { width:52px; height:52px }
+    .splashBrand { font:700 24px/1.2 "Segoe UI",Arial,sans-serif; letter-spacing:-.03em; color:var(--text) }
+    .splashSub { font-size:13px; color:var(--hint); min-height:20px }
+    .splashBar { width:176px; height:3px; border-radius:999px; overflow:hidden; background:color-mix(in srgb,var(--line) 80%,transparent) }
+    .splashBar i { display:block; width:44%; height:100%; border-radius:inherit; background:linear-gradient(90deg,#3dd6fa,#2668ff,#22d6aa) }
+
+    #fxBanner {
+      position:absolute; top:16px; left:50%; transform:translateX(-50%); z-index:3;
+      display:inline-flex; align-items:center; gap:8px; padding:6px 15px; border-radius:999px;
+      font-size:12px; font-weight:650; white-space:nowrap; max-width:92%; overflow:hidden; text-overflow:ellipsis;
+      background:rgba(255,255,255,.86); color:var(--text); backdrop-filter:blur(12px);
+      box-shadow:0 8px 22px -8px rgba(16,36,65,.24),inset 0 0 0 1px rgba(255,255,255,.92);
+    }
+    [data-theme=dark] #fxBanner {
+      background:rgba(10,26,48,.82); color:#eef7ff;
+      box-shadow:0 10px 26px -8px rgba(0,0,0,.65),inset 0 0 0 1px rgba(99,202,255,.32);
+    }
+    #fxBanner::before { content:""; width:7px; height:7px; border-radius:50%; flex:none; background:var(--accent) }
+    #fxBanner[data-tone=ok] { color:var(--ok); box-shadow:0 8px 24px -8px color-mix(in srgb,var(--ok) 36%,transparent),inset 0 0 0 1px color-mix(in srgb,var(--ok) 38%,transparent) }
+    #fxBanner[data-tone=ok]::before { background:var(--ok); box-shadow:0 0 8px var(--ok) }
+    #fxBanner[data-tone=warn] { color:var(--warn) }
+    #fxBanner[data-tone=warn]::before { background:var(--warn) }
+    #fxBanner[data-tone=danger] { color:var(--bad) }
+    #fxBanner[data-tone=danger]::before { background:var(--bad) }
+
+    .fxRing {
+      position:absolute; inset:-4px; border-radius:50%; pointer-events:none; opacity:0;
+      border:2.2px solid transparent;
+    }
+    #radarSweep { opacity:0; transform-origin:0 0 }
+    [data-state=working] #radarSweep { opacity:1 }
+
     @media(prefers-reduced-motion:no-preference) {
       @keyframes rotate { to { transform:rotate(360deg) } }
       @keyframes rise { from { opacity:0; transform:translateY(6px) } }
       @keyframes breathe { to { opacity:.52 } }
+      @keyframes splashDraw { from { stroke-dashoffset:100 } to { stroke-dashoffset:0 } }
+      @keyframes splashPulse { 0% { opacity:.65; transform:scale(.92) } 100% { opacity:0; transform:scale(1.26) } }
+      @keyframes splashSlide { 0% { transform:translateX(-110%) } 100% { transform:translateX(260%) } }
+      @keyframes cardSettle { from { opacity:0; transform:translateY(10px) } to { opacity:1; transform:none } }
+      @keyframes shockwave { 0% { opacity:.88; transform:scale(1) } 100% { opacity:0; transform:scale(2.35) } }
+      @keyframes orbPop { 0% { transform:scale(.94) } 48% { transform:scale(1.07) } 100% { transform:scale(1) } }
+      @keyframes badgePop { 0% { transform:scale(0) rotate(-25deg); opacity:0 } 65% { transform:scale(1.18) rotate(4deg); opacity:1 } 100% { transform:scale(1) rotate(0); opacity:1 } }
+      @keyframes bannerIn { from { opacity:0; transform:translate(-50%,-8px) scale(.96) } to { opacity:1; transform:translate(-50%,0) scale(1) } }
+      @keyframes switchSweep { 0% { box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 55%,transparent) } 55% { box-shadow:0 0 0 8px color-mix(in srgb,var(--accent) 18%,transparent) } 100% { box-shadow:0 0 0 0 transparent } }
+      @keyframes alertPulse { 0% { opacity:.85; transform:scale(1) } 100% { opacity:0; transform:scale(1.95) } }
+
+      #launchSplash .splashPath { stroke-dasharray:100; stroke-dashoffset:100; animation:splashDraw .62s cubic-bezier(.22,1,.36,1) forwards }
+      #launchSplash .splashPath2 { animation-delay:.16s }
+      #launchSplash .splashLogo::before { animation:splashPulse 1.15s ease-out .22s forwards }
+      #launchSplash .splashBar i { animation:splashSlide 1.1s ease-in-out infinite }
+      .fx-enter > * { animation:cardSettle .46s cubic-bezier(.22,1,.36,1) backwards }
+      .fx-enter > :nth-child(2) { animation-delay:.05s }
+      .fx-enter > :nth-child(3) { animation-delay:.09s }
+      .fx-enter > :nth-child(4) { animation-delay:.13s }
+      .fx-enter > :nth-child(5) { animation-delay:.17s }
+
+      [data-state=working] #radarSweep { animation:rotate 1.45s linear infinite }
+      [data-state=working] .orb { animation:orbPop 1.8s ease-in-out infinite }
+      .scene.fx-connected .orb { animation:orbPop .62s cubic-bezier(.22,1,.36,1) }
+      .scene.fx-connected .orb span { animation:badgePop .55s cubic-bezier(.22,1,.36,1) }
+      .scene.fx-connected .fxRingA { border-color:#22d6aa; animation:shockwave 1.05s cubic-bezier(.16,1,.3,1) forwards }
+      .scene.fx-connected .fxRingB { border-color:#3dd6fa; animation:shockwave 1.25s cubic-bezier(.16,1,.3,1) .18s forwards }
+      .scene.fx-ready .orb span { animation:badgePop .5s cubic-bezier(.22,1,.36,1) }
+      .scene.fx-ready .fxRingA { border-color:#3dd6fa; animation:shockwave .95s cubic-bezier(.16,1,.3,1) forwards }
+      .scene.fx-switch #heroMeta { animation:switchSweep .95s ease-out }
+      #nodeWifi.fx-switch { animation:switchSweep .95s ease-out }
+      .scene.fx-alert .fxRingA { border-color:var(--warn); animation:alertPulse .9s ease-out forwards }
+      .scene[data-state=danger].fx-alert .fxRingA { border-color:var(--bad) }
+      #fxBanner:not([hidden]) { animation:bannerIn .28s cubic-bezier(.22,1,.36,1) }
+
       #signalArc { transition:stroke-dashoffset .55s ease-out }
       #checkBtn:disabled svg,#repairBtn:disabled svg { animation:rotate 1.8s linear infinite }
       [data-state=ok] .beacon { animation:breathe 3s ease-in-out infinite alternate }
@@ -594,6 +691,19 @@
   </style>
 </head>
 <body>
+  <div id="launchSplash" hidden aria-hidden="true">
+    <div class="splashCard">
+      <div class="splashLogo">
+        <svg viewBox="0 0 40 40" fill="none" stroke-width="5.6" stroke-linecap="round">
+          <path class="splashPath" pathLength="100" d="M13 20 23 10a7 7 0 1 1 10 10l-5 5" stroke="#3dd6fa"/>
+          <path class="splashPath splashPath2" pathLength="100" d="M27 20 17 30A7 7 0 1 1 7 20l5-5" stroke="#2668ff"/>
+        </svg>
+      </div>
+      <div class="splashBrand">CampusLink</div>
+      <div class="splashSub" id="splashSub">正在连接本地守护服务…</div>
+      <div class="splashBar"><i></i></div>
+    </div>
+  </div>
   <aside id="sidebar">
     <div class="brand"><svg viewBox="0 0 40 40" fill="none" stroke-width="6.5" stroke-linecap="round" aria-hidden="true">
         <path d="M13 20 23 10a7 7 0 1 1 10 10l-5 5" stroke="#3dd6fa"/>
@@ -633,14 +743,25 @@
     <p id="offline" role="alert" hidden>与后台的连接已断开。请从系统托盘重新打开面板。</p>
     <section id="panel-status" class="overview">
       <div class="scene" id="heroCard">
+        <div id="fxBanner" hidden role="status" aria-live="polite"></div>
         <div class="orb" aria-hidden="true">
+          <i class="fxRing fxRingA"></i><i class="fxRing fxRingB"></i>
           <svg class="halo" viewBox="-100 -100 200 200" fill="none">
             <defs>
               <mask id="signalTicks" x="-100" y="-100" width="200" height="200" maskUnits="userSpaceOnUse">
                 <circle r="78" pathLength="100" stroke="white" stroke-width="10" stroke-dasharray=".52 .48"/>
               </mask>
+              <linearGradient id="radarGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                <stop offset="0%" stop-color="#3dd6fa" stop-opacity="0"/>
+                <stop offset="70%" stop-color="#3dd6fa" stop-opacity=".75"/>
+                <stop offset="100%" stop-color="#ffffff" stop-opacity="1"/>
+              </linearGradient>
             </defs>
             <circle r="68" stroke="#ffffffc0"/>
+            <g id="radarSweep">
+              <circle r="78" pathLength="100" stroke="url(#radarGrad)" stroke-width="5.5" stroke-dasharray="28 72" stroke-linecap="round"/>
+              <circle cx="78" cy="0" r="3.6" fill="#ffffff"/>
+            </g>
             <g transform="rotate(-90)" mask="url(#signalTicks)" stroke-width="9">
               <circle r="78" stroke="#ffffff80"/>
               <circle id="signalArc" r="78" pathLength="100" stroke="currentColor" stroke-dasharray="100" stroke-dashoffset="100"/>
@@ -897,6 +1018,10 @@
         </div></div>
         <div class="row"><b>主题</b><div class="segments"><button data-theme-choice="light">浅色</button><button data-theme-choice="dark">深色</button><button data-theme-choice="system">跟随系统</button></div></div>
         <div class="row">
+          <div><b>显示任务栏悬浮状态栏</b><p>在任务栏附近常驻迷你胶囊，实时显示 Wi-Fi、网速与延迟（双击打开面板，可拖动）。</p></div>
+          <button id="swWidget" class="switch" role="switch" aria-checked="true" aria-label="显示任务栏悬浮状态栏"></button>
+        </div>
+        <div class="row">
           <div><b>每天检查更新</b><p>联网时检查 GitHub 正式版。</p></div>
           <button id="swUpdates" class="switch" role="switch" aria-checked="false" aria-label="每天检查更新"></button>
         </div>
@@ -1038,6 +1163,105 @@
       let formCarrier = "";
       let formCampus = "njts-pukou";
       let formDorms = [];
+
+      /* Foreground-only animation controller (zero activity when backgrounded or reduced-motion) */
+      const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+      let splashActive = false;
+      let splashStartedAt = 0;
+      let splashFinished = false;
+      let fxTimer = null;
+      let bannerTimer = null;
+      let prevAnim = null;
+      let manualActionPending = "";
+
+      function canAnimate() {
+        return !document.hidden && !reducedMotion.matches;
+      }
+      function clearHeroFx() {
+        clearTimeout(fxTimer);
+        clearTimeout(bannerTimer);
+        $("heroCard").classList.remove("fx-connected", "fx-ready", "fx-switch", "fx-alert");
+        $("nodeWifi").classList.remove("fx-switch");
+        $("fxBanner").hidden = true;
+      }
+      function showFxBanner(text, tone = "info", duration = 2600, raw = false) {
+        if (!canAnimate()) return;
+        clearTimeout(bannerTimer);
+        const el = $("fxBanner");
+        el.dataset.tone = tone;
+        if (raw) el.textContent = text;
+        else label(el, text);
+        el.hidden = false;
+        if (duration > 0) {
+          bannerTimer = setTimeout(() => { el.hidden = true; }, duration);
+        }
+      }
+      function triggerHeroFx(kind, bannerText = "", tone = "ok", raw = false) {
+        if (!canAnimate()) return;
+        const hero = $("heroCard");
+        clearTimeout(fxTimer);
+        hero.classList.remove("fx-connected", "fx-ready", "fx-switch", "fx-alert");
+        $("nodeWifi").classList.remove("fx-switch");
+        void hero.offsetWidth;
+        hero.classList.add("fx-" + kind);
+        if (kind === "switch") $("nodeWifi").classList.add("fx-switch");
+        if (bannerText) showFxBanner(bannerText, tone, kind === "connected" ? 2800 : 2200, raw);
+        fxTimer = setTimeout(() => {
+          hero.classList.remove("fx-connected", "fx-ready", "fx-switch", "fx-alert");
+          $("nodeWifi").classList.remove("fx-switch");
+        }, 1450);
+      }
+      function startLaunchSplash() {
+        if (!canAnimate()) {
+          splashFinished = true;
+          return;
+        }
+        splashActive = true;
+        splashStartedAt = performance.now();
+        $("launchSplash").hidden = false;
+        setTimeout(() => dismissLaunchSplash(), 1500);
+      }
+      function dismissLaunchSplash() {
+        if (!splashActive || splashFinished) return;
+        const elapsed = performance.now() - splashStartedAt;
+        const wait = Math.max(0, 820 - elapsed);
+        splashFinished = true;
+        setTimeout(() => {
+          const el = $("launchSplash");
+          if (!canAnimate()) {
+            el.hidden = true;
+            splashActive = false;
+            return;
+          }
+          el.classList.add("is-leaving");
+          const panel = $("panel-status");
+          panel.classList.remove("fx-enter");
+          void panel.offsetWidth;
+          panel.classList.add("fx-enter");
+          setTimeout(() => {
+            el.hidden = true;
+            el.classList.remove("is-leaving");
+            splashActive = false;
+            if (prevAnim?.state === "ok" && canAnimate()) {
+              triggerHeroFx("ready");
+            }
+          }, 380);
+          setTimeout(() => panel.classList.remove("fx-enter"), 760);
+        }, wait);
+      }
+      function syncVisibility() {
+        document.documentElement.classList.toggle("is-bg", document.hidden);
+        if (document.hidden) {
+          clearHeroFx();
+          if (splashActive) {
+            $("launchSplash").hidden = true;
+            splashActive = false;
+            splashFinished = true;
+          }
+        }
+      }
+      document.addEventListener("visibilitychange", syncVisibility);
+      syncVisibility();
 
       async function api(name, body = {}) {
         const r = await fetch("/" + name, {
@@ -1411,6 +1635,31 @@
         else if (!online) { title = "网络连接异常"; state = "danger"; }
         else if (limited) { title = "可上网，探测受限"; state = "warn"; }
         $("heroCard").dataset.state = state;
+        const curAnim = { state, ssid: d.ssid || "", portal: d.portal || "", online };
+        if (prevAnim && canAnimate()) {
+          if (curAnim.state === "working" && prevAnim.state !== "working") {
+            showFxBanner(manualActionPending === "repair" ? "正在连接并验证校园网…" : "正在探测网络状态…", "info", 0);
+          } else if (prevAnim.state === "working" && curAnim.state !== "working") {
+            $("fxBanner").hidden = true;
+          }
+          if (curAnim.state === "ok" && prevAnim.state !== "ok") {
+            const justAuthed = curAnim.portal === "已认证" && prevAnim.portal !== "已认证";
+            const banner = manualActionPending === "repair"
+              ? "重连成功 · 全链路已恢复"
+              : justAuthed
+                ? "校园网认证成功 · 全链路已就绪"
+                : "互联网连接已恢复";
+            triggerHeroFx("connected", banner, "ok");
+            manualActionPending = "";
+          } else if (curAnim.ssid && prevAnim.ssid && curAnim.ssid !== prevAnim.ssid) {
+            triggerHeroFx("switch", `${t("已切换至")} ${curAnim.ssid}`, "info", true);
+          } else if (prevAnim.state === "ok" && (curAnim.state === "warn" || curAnim.state === "danger")) {
+            triggerHeroFx("alert", curAnim.state === "danger" ? "网络连接中断" : "校园网需要认证", curAnim.state);
+          }
+        } else if (!canAnimate()) {
+          manualActionPending = "";
+        }
+        prevAnim = curAnim;
         label($("heroTitle"), title);
         $("heroSsid").translate = !d.ssid;
         if (d.ssid) $("heroSsid").textContent = d.ssid;
@@ -1489,7 +1738,9 @@
           data = snapshot;
           $("offline").hidden = true;
           render(data);
+          dismissLaunchSplash();
         } catch {
+          dismissLaunchSplash();
           $("offline").hidden = false;
           $("heroCard").dataset.state = "danger";
           label($("heroTitle"), "面板已离线");
@@ -1514,12 +1765,22 @@
           });
           if (!retry) return;
         }
-        try { await api("repair"); toast("正在检查并重连校园网"); }
-        catch (error) { toast(error.message); }
+        try {
+          manualActionPending = "repair";
+          showFxBanner("正在连接并验证校园网…", "info", 0);
+          await api("repair");
+          toast("正在检查并重连校园网");
+        }
+        catch (error) { manualActionPending = ""; toast(error.message); }
       };
       $("checkBtn").onclick = async () => {
-        try { await api("check"); toast("正在重新检测网络"); }
-        catch (error) { toast(error.message); }
+        try {
+          manualActionPending = "check";
+          showFxBanner("正在探测网络状态…", "info", 0);
+          await api("check");
+          toast("正在重新检测网络");
+        }
+        catch (error) { manualActionPending = ""; toast(error.message); }
       };
 
       $("issuesOnly").onchange = renderDiagPanel;
@@ -2102,6 +2363,7 @@
         setSwitch("swHeal", s.heal !== false);
         setSwitch("swNotify", s.notify !== false);
         setSwitch("swUpdates", s.updates !== false);
+        setSwitch("swWidget", s.widget !== false);
         setSwitch("swAllowHttp", !!s.allow_http);
 
         updateCampusUi();
@@ -2135,6 +2397,7 @@
           heal: getSwitch("swHeal"),
           notify: getSwitch("swNotify"),
           updates: getSwitch("swUpdates"),
+          widget: getSwitch("swWidget"),
           allow_http: getSwitch("swAllowHttp")
         };
       }
@@ -2197,7 +2460,7 @@
         label($("togglePassBtn"), show ? "隐藏" : "显示");
       });
 
-      ["swStartup", "swAuto", "swNotify", "swHeal", "swUpdates"].forEach(id => {
+      ["swStartup", "swAuto", "swNotify", "swHeal", "swUpdates", "swWidget"].forEach(id => {
         $(id).addEventListener("click", () => { setSwitch(id, !getSwitch(id)); markDirty(true); });
       });
 
@@ -2255,7 +2518,10 @@
           const res = await api("test-login", collectForm());
           box.dataset.tone = res.ok ? "ok" : (res.status === "already_online" || res.status === "wifi_only_offline" ? "warn" : "danger");
           label(box, res.message);
-          if (res.ok) toast("测试自动登录通过", "ok");
+          if (res.ok) {
+            toast("测试自动登录通过", "ok");
+            triggerHeroFx("connected", "校园网认证成功 · 全链路已就绪", "ok");
+          }
         } catch (err) {
           box.dataset.tone = "danger";
           label(box, "错误 · " + err.message);
@@ -2349,6 +2615,7 @@
       translatePage();
       applyTheme();
       switchTab("status");
+      startLaunchSplash();
       renderDiagPanel();
       poll();
     })();

@@ -26,14 +26,22 @@ class MenuBar:
         self.exit_app = exit_app
         self.translate = translate
         self.text = "正在检测网络"
+        self.bar_title = "CL"
         self._app = None
         self._status_item = None
 
-    def update(self, text, alert=""):
+    def update(self, text, alert="", bar_title=""):
         self.text = text
+        if bar_title:
+            self.bar_title = bar_title
         if self._status_item is not None:
             try:
                 self._status_item.title = self.translate(text)[:48]
+            except Exception:
+                pass
+        if self._app is not None and bar_title:
+            try:
+                self._app.title = bar_title[:24]
             except Exception:
                 pass
         if alert:
@@ -55,7 +63,7 @@ class MenuBar:
         reconnect_item = rumps.MenuItem(tr("立即重连"), callback=lambda _: self.reconnect())
         quit_item = rumps.MenuItem(tr("退出程序"), callback=lambda _: self._quit(rumps))
 
-        app = rumps.App("CampusLink", title="CL", quit_button=None)
+        app = rumps.App("CampusLink", title=self.bar_title, quit_button=None)
         app.menu = [status_item, None, open_item, reconnect_item, None, quit_item]
         self._app = app
         app.run()

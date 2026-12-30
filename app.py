@@ -221,6 +221,7 @@ def save(form):
         heal=bool(form.get("heal", True)),
         notify=bool(form.get("notify", True)),
         updates=bool(form.get("updates", True)),
+        widget=bool(form.get("widget", True)),
     )
     HOME.mkdir(exist_ok=True)
     blob = win32crypt.CryptProtectData(json.dumps(data).encode(), APP, None, None, None, 1)
@@ -229,6 +230,8 @@ def save(form):
     startup(data["startup"])
     temp.replace(CONFIG)
     config = data
+    if tray:
+        tray.set_widget_visible(data["widget"])
     _clear_auth_pause()
     transient_errors = 0
     state.update(attempts=0, failure="")
@@ -817,12 +820,54 @@ def main():
             state["action"] = "repair"
             wake.set()
 
+        def toggle_auto():
+            with lock:
+                if not config.get("names"):
+                    webbrowser.open(url)
+                    return
+                config["auto"] = not bool(config.get("auto"))
+                try:
+                    HOME.mkdir(exist_ok=True)
+                    blob = win32crypt.CryptProtectData(json.dumps(config).encode(), APP, None, None, None, 1)
+                    temp = CONFIG.with_suffix(".tmp")
+                    temp.write_bytes(blob)
+                    temp.replace(CONFIG)
+                except Exception:
+                    pass
+                note("已开启自动重连" if config["auto"] else "已暂停自动重连")
+                wake.set()
+
+        def on_widget_toggle(visible):
+            with lock:
+                if not config:
+                    return
+                config["widget"] = bool(visible)
+                try:
+                    HOME.mkdir(exist_ok=True)
+                    blob = win32crypt.CryptProtectData(json.dumps(config).encode(), APP, None, None, None, 1)
+                    temp = CONFIG.with_suffix(".tmp")
+                    temp.write_bytes(blob)
+                    temp.replace(CONFIG)
+                except Exception:
+                    pass
+
         def shutdown():
             stop_event.set()
             wake.set()
             server.shutdown()
 
-        tray = Tray(lambda: webbrowser.open(url), reconnect, power, shutdown, language.translate)
+        tray = Tray(
+            lambda: webbrowser.open(url),
+            reconnect,
+            power,
+            shutdown,
+            language.translate,
+            status_provider=snapshot,
+            toggle_auto=toggle_auto,
+            open_speed=lambda: webbrowser.open(url),
+            widget_enabled=config.get("widget", True),
+            on_widget_toggle=on_widget_toggle,
+        )
         tray.start()
         threading.Thread(target=monitoring.sample, args=(state, stop_event), daemon=True).start()
         threading.Thread(target=monitor, daemon=True).start()

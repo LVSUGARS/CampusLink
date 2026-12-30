@@ -409,6 +409,21 @@ def probe(action):
     return note("暂时无法判断故障来源：校内认证接口和外网探测均无明确回复。请检查浏览器能否打开网页、VPN/代理设置或运行断网修复")
 
 
+def _menubar_title():
+    ssid = (state.get("ssid") or "")[:10]
+    q = state.get("quality") or {}
+    lat = q.get("latency")
+    if state.get("busy"):
+        return "↻ CL"
+    if state.get("internet") == "可访问":
+        dot = "◆" if (state.get("route") or {}).get("vpn") else "●"
+        suffix = f" {lat}ms" if lat is not None else ""
+        return f"{dot} {ssid or 'CL'}{suffix}"
+    if state.get("portal") == "未认证" and ssid:
+        return f"◐ {ssid}"
+    return "○ CL"
+
+
 def after_probe(action):
     global failures, notified, last_ssid
     now = int(time.time())
@@ -422,11 +437,12 @@ def after_probe(action):
     if history:
         history.update(state, names, now)
     online = state["internet"] == "可访问"
+    bar_title = _menubar_title()
     if online:
         failures = 0
         notified = False
         if menubar:
-            menubar.update(state["message"])
+            menubar.update(state["message"], "", bar_title)
     else:
         failures += 1
         alert = ""
@@ -434,7 +450,7 @@ def after_probe(action):
             alert = state["message"]
             notified = True
         if menubar:
-            menubar.update(state["message"], alert)
+            menubar.update(state["message"], alert, bar_title)
 
 
 def monitor():

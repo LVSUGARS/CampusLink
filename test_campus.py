@@ -658,3 +658,54 @@ ECN Capability                      : enabled
         with self.assertRaises(ValueError):
             speed_optimizer.apply_windows("dns", "evil-injection")
 
+    def test_tray_dynamic_icons_tooltip_and_widget_format(self):
+        import tray
+
+        for tone in ("ok", "vpn", "working", "warn", "danger"):
+            hicon = tray._build_status_hicon(tone)
+            self.assertTrue(hicon)
+            tray.gui.DestroyIcon(hicon)
+
+        snap = dict(
+            ssid="NTY",
+            signal="92%",
+            portal="已认证",
+            internet="可访问",
+            busy=False,
+            route=dict(vpn=False),
+            quality=dict(latency=14, limited=False),
+            message="校园网和互联网连接正常",
+        )
+        t_obj = tray.Tray(
+            show=lambda: None,
+            reconnect=lambda: None,
+            power=lambda _: None,
+            exit_app=lambda: None,
+            status_provider=lambda: snap,
+            widget_enabled=False,
+        )
+        t_obj._poll_live_info()
+        self.assertEqual(t_obj.tone, "ok")
+        tip = t_obj._tooltip_text()
+        self.assertIn("CampusLink", tip)
+        self.assertIn("NTY", tip)
+        self.assertIn("14ms", tip)
+        pill = t_obj._widget_line()
+        self.assertIn("NTY", pill)
+        self.assertIn("14ms", pill)
+
+        snap["route"] = dict(vpn=True)
+        t_obj._poll_live_info()
+        self.assertEqual(t_obj.tone, "vpn")
+
+        snap["busy"] = True
+        t_obj._poll_live_info()
+        self.assertEqual(t_obj.tone, "working")
+
+        snap["busy"] = False
+        snap["ssid"] = ""
+        snap["internet"] = "检测失败"
+        t_obj._poll_live_info()
+        self.assertEqual(t_obj.tone, "danger")
+
+
