@@ -11,7 +11,7 @@ import threading
 import time
 import urllib.request
 
-VERSION = "1.1.0"
+VERSION = "1.2.0"
 REPO = "LVSUGARS/CampusLink"
 GH = Path(os.environ["ProgramFiles"]) / "GitHub CLI/gh.exe"
 busy = threading.Lock()

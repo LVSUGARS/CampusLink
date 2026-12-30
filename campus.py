@@ -16,9 +16,10 @@ from urllib.parse import urlencode, quote, unquote
 import winreg
 
 import psutil
+import campus_profiles
 
 PORTAL = "192.168.138.198"
-CARRIERS = {"联通": "@unicom", "移动": "@cmcc", "校园网": ""}
+CARRIERS = {"联通": "@unicom", "移动": "@cmcc", "电信": "@telecom", "校园网": ""}
 PROBES = (
     ("msft", "微软探测", "http://www.msftconnecttest.com/connecttest.txt", 200, b"Microsoft Connect Test"),
     ("miui", "备用探测 1", "http://connect.rom.miui.com/generate_204", 204, b""),
@@ -49,11 +50,31 @@ def wifi():
     return field("SSID"), field("Name|名称|名字"), field("Signal|信号")
 
 
+def _visible_networks_by_signal():
+    """扫描可见 Wi-Fi 并解析信号强度（用于多宿舍/校园 Wi-Fi 优选自动切换）。"""
+    output = wlan("show", "networks", "mode=bssid")
+    signals = {}
+    current_ssid = ""
+    for line in output.splitlines():
+        m_ssid = re.match(r"^\s*SSID \d+\s*[:：]\s*(.+?)\s*$", line)
+        if m_ssid:
+            current_ssid = m_ssid[1].strip()
+            signals.setdefault(current_ssid, 0)
+            continue
+        if current_ssid:
+            m_sig = re.search(r"(?:Signal|信号)\s*[:：]\s*(\d+)\s*%", line, re.I)
+            if m_sig:
+                signals[current_ssid] = max(signals[current_ssid], int(m_sig[1]))
+    return signals
+
+
 def reconnect(names):
-    visible = wlan("show", "networks")
-    found = {s.strip() for s in re.findall(r"(?m)^\s*SSID \d+\s*[:：]([^\n]+)", visible)}
-    for name in names:
-        if name in found and not wifi()[0]:
+    signals = _visible_networks_by_signal()
+    # 优先连接当前可见且信号最强的信任 Wi-Fi；同强度按用户配置顺序。
+    candidates = [n for n in names if n in signals]
+    candidates.sort(key=lambda n: signals.get(n, 0), reverse=True)
+    for name in candidates:
+        if not wifi()[0]:
             wlan("connect", "name=" + name)
             for _ in range(6):
                 time.sleep(2)
@@ -72,18 +93,19 @@ def interface_index(alias):
     return index.value
 
 
-def request(alias, path, port=80):
+def request(alias, path, port=80, host=None):
     # 仅为访问认证服务器的这个 socket 指定 WLAN，兼容开启虚拟网卡的电脑。
-    conn = http.client.HTTPConnection(PORTAL, port, timeout=6)
+    target = host or PORTAL
+    conn = http.client.HTTPConnection(target, port, timeout=6)
     with socket.socket() as sock:
         sock.settimeout(6)
         sock.setsockopt(socket.IPPROTO_IP, 31, socket.htonl(interface_index(alias)))  # IP_UNICAST_IF
-        sock.connect((PORTAL, port))
+        sock.connect((target, port))
         secure = port == 443
-        conn.sock = ssl.create_default_context().wrap_socket(sock, server_hostname=PORTAL) if secure else sock
+        conn.sock = ssl.create_default_context().wrap_socket(sock, server_hostname=target) if secure else sock
         try:
             scheme = "https" if secure else "http"
-            conn.request("GET", path, headers={"Referer": f"{scheme}://{PORTAL}/", "Cache-Control": "no-cache"})
+            conn.request("GET", path, headers={"Referer": f"{scheme}://{target}/", "Cache-Control": "no-cache"})
             with conn.getresponse() as response:
                 if response.status != 200:
                     raise OSError("认证服务不可用")
@@ -98,17 +120,23 @@ def request(alias, path, port=80):
             conn.close()
 
 
-def jsonp(alias, path, port=80, **params):
+def _request_with_host(alias, path, port, host=None):
+    if host and host != PORTAL:
+        return request(alias, path, port, host=host)
+    return request(alias, path, port)
+
+
+def jsonp(alias, path, port=80, host=None, **params):
     query = urlencode(dict(callback="dr1003", **params, v=secrets.randbelow(10000)+500), quote_via=quote)
-    raw = request(alias, path + ("&" if "?" in path else "?") + query, port)
+    raw = _request_with_host(alias, path + ("&" if "?" in path else "?") + query, port, host)
     m = re.fullmatch(r"\s*dr1003\((\{.*\})\);?\s*", raw, re.S)
     if not m:
         raise ValueError("认证响应异常")
     return json.loads(m[1])
 
 
-def status(alias, port=80):
-    data = jsonp(alias, "/drcom/chkstatus", port)
+def status(alias, port=80, host=None):
+    data = jsonp(alias, "/drcom/chkstatus", port, host=host)
     if not isinstance(data, dict) or str(data.get("result")) not in ("1", "0"):
         raise ValueError("认证状态未知")
     return data
@@ -134,9 +162,9 @@ def rejection(result):
     return "学校拒绝登录，未提供可识别的原因，请用学校网页核对"
 
 
-def secure_status(alias):
+def secure_status(alias, host=None):
     try:
-        return status(alias, 443), "HTTPS 校验通过"
+        return (status(alias, 443, host=host) if host and host != PORTAL else status(alias, 443)), "HTTPS 校验通过"
     except ssl.SSLCertVerificationError:
         return None, "HTTPS 证书校验失败"
     except (ValueError, OSError, http.client.HTTPException, EOFError):
@@ -146,39 +174,52 @@ def secure_status(alias):
 def login(ssid, alias, data, config):
     if str(data.get("result")) != "0" or ssid not in config["names"]:
         return False
-    secure, reason = secure_status(alias)
+    profile = campus_profiles.resolve_profile(config)
+    host = profile["portal_host"]
+    custom_host = host if host != PORTAL else None
+    secure, reason = secure_status(alias, host=custom_host) if custom_host else secure_status(alias)
     if secure is not None:
         if str(secure["result"]) == "1":
             return True
         data = secure
     elif not config.get("allow_http"):
-        raise LoginError(reason + "，未发送密码。请查看连接设置")
-    page_port = 443 if secure is not None else 80
+        raise LoginError(reason + "，未发送密码。请查看「账号与网络」")
+    page_port = profile.get("https_port", 443) if secure is not None else profile.get("http_port", 80)
     # 使用学校网页提供的终端地址，宿舍路由器后面的本机地址可能不同。
     ip = data.get("v46ip") or data.get("ss5") or data.get("v4ip")
     mac = data.get("ss4") or data.get("olmac")
     if not ip or ip == "0.0.0.0":
-        html = request(alias, "/", page_port)
+        html = _request_with_host(alias, "/", page_port, custom_host)
         match = re.search(r"""\b(?:v46ip|ss5|v4ip)\s*=\s*['"]([\d.]+)['"]""", html)
         ip = match[1] if match else ""
         match = re.search(r"""\b(?:ss4|olmac)\s*=\s*['"]([a-fA-F\d:-]+)['"]""", html)
         mac = match[1] if match else mac
     if not ip or not ipaddress.IPv4Address(ip).is_private or ip == "0.0.0.0":
         raise ValueError("缺少校内地址")
-    script = request(alias, "/a41.js", page_port)
-    if "nanjingtiedao" not in script:
-        raise ValueError("未识别认证页")
-    # 学校运营商模板与普通校园网模板使用不同的账号后缀。
-    carrier_page = any(ipaddress.IPv4Address(a) <= ipaddress.IPv4Address(ip) <= ipaddress.IPv4Address(b)
-                       for a, b in (("172.20.0.1", "172.21.63.254"), ("172.21.64.0", "172.21.95.253"),
-                                    ("172.22.0.1", "172.22.11.254")))
-    suffix = CARRIERS[config["carrier"]] if carrier_page else ""
-    if carrier_page and not suffix:
-        raise LoginError("宿舍网络需要选择联通或移动")
+    verify_script = profile.get("verify_script") or ""
+    verify_token = profile.get("verify_token") or ""
+    if verify_script and verify_token:
+        script = _request_with_host(alias, verify_script, page_port, custom_host)
+        if verify_token not in script:
+            raise ValueError("未识别认证页")
+    # 按校区档案决定运营商后缀：浦口校区区分宿舍网段，多校区通用/自定义模式按所选运营商直接适配。
+    ranges = profile.get("carrier_ip_ranges") or []
+    carriers_map = {**CARRIERS, **(profile.get("carriers") or {})}
+    if ranges:
+        carrier_page = any(
+            ipaddress.IPv4Address(a) <= ipaddress.IPv4Address(ip) <= ipaddress.IPv4Address(b)
+            for a, b in ranges
+        )
+        suffix = carriers_map.get(config["carrier"], "") if carrier_page else ""
+        if carrier_page and not suffix:
+            raise LoginError("宿舍网络需要选择联通或移动")
+    else:
+        suffix = profile.get("custom_suffix") or carriers_map.get(config["carrier"], "")
     if wifi()[:2] != (ssid, alias):
         raise OSError("无线网络已切换")
     mac = re.sub("[:-]", "", mac or "000000000000")
-    result = jsonp(alias, "/eportal/?c=Portal&a=login", 443 if secure is not None else 801, login_method=1,
+    login_port = profile.get("https_port", 443) if secure is not None else profile.get("login_port", 801)
+    result = jsonp(alias, "/eportal/?c=Portal&a=login", login_port, host=custom_host, login_method=1,
                    user_account=config["user"] + suffix, user_password=config["password"],
                    wlan_user_ip=ip, wlan_user_ipv6="", wlan_user_mac=mac,
                    wlan_ac_ip="", wlan_ac_name="", jsVersion="3.3.3")

@@ -77,6 +77,13 @@ data class TestLoginResult(
     val message: String
 )
 
+data class DnsBenchmarkItem(
+    val name: String,
+    val ip: String,
+    val dohHost: String,
+    val ms: Int?
+)
+
 class CampusNetworkEngine(private val context: Context) {
     private val appContext = context.applicationContext
     private val cm = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
@@ -181,11 +188,11 @@ class CampusNetworkEngine(private val context: Context) {
         }
     }
 
-    fun portalRequest(wifiNetwork: Network, path: String, port: Int = 80): String {
+    fun portalRequest(wifiNetwork: Network, path: String, port: Int = 80, host: String = CampusProtocol.PORTAL_HOST): String {
         val scheme = if (port == 443) "https" else "http"
-        val url = URL("$scheme://${CampusProtocol.PORTAL_HOST}:$port$path")
+        val url = URL("$scheme://$host:$port$path")
         val conn = openOnWifi(wifiNetwork, url)
-        conn.setRequestProperty("Referer", "$scheme://${CampusProtocol.PORTAL_HOST}/")
+        conn.setRequestProperty("Referer", "$scheme://$host/")
         conn.setRequestProperty("Cache-Control", "no-cache")
         conn.setRequestProperty("User-Agent", "CampusLink-Android/1.1")
         return try {
@@ -219,14 +226,14 @@ class CampusNetworkEngine(private val context: Context) {
         }
     }
 
-    fun queryPortalStatus(wifiNetwork: Network, port: Int = 80): JSONObject {
-        val raw = portalRequest(wifiNetwork, CampusProtocol.buildStatusPath(), port)
+    fun queryPortalStatus(wifiNetwork: Network, port: Int = 80, host: String = CampusProtocol.PORTAL_HOST): JSONObject {
+        val raw = portalRequest(wifiNetwork, CampusProtocol.buildStatusPath(), port, host)
         return CampusProtocol.parseJsonp(raw)
     }
 
-    fun checkPortalHttps(wifiNetwork: Network): Pair<JSONObject?, String> {
+    fun checkPortalHttps(wifiNetwork: Network, host: String = CampusProtocol.PORTAL_HOST): Pair<JSONObject?, String> {
         return try {
-            queryPortalStatus(wifiNetwork, 443) to "HTTPS 校验通过"
+            queryPortalStatus(wifiNetwork, 443, host) to "HTTPS 校验通过"
         } catch (_: SSLHandshakeException) {
             null to "HTTPS 证书校验失败"
         } catch (_: SSLPeerUnverifiedException) {
@@ -236,9 +243,9 @@ class CampusNetworkEngine(private val context: Context) {
         }
     }
 
-    fun verifyCampusSignature(wifiNetwork: Network, port: Int = 80): Boolean {
+    fun verifyCampusSignature(wifiNetwork: Network, port: Int = 80, host: String = CampusProtocol.PORTAL_HOST): Boolean {
         return try {
-            portalRequest(wifiNetwork, "/a41.js", port).contains(CampusProtocol.PORTAL_SIGNATURE)
+            portalRequest(wifiNetwork, "/a41.js", port, host).contains(CampusProtocol.PORTAL_SIGNATURE)
         } catch (_: Exception) {
             false
         }
@@ -246,20 +253,21 @@ class CampusNetworkEngine(private val context: Context) {
 
     fun performLogin(wifiNetwork: Network, statusJson: JSONObject, config: CampusConfig): Boolean {
         if (CampusProtocol.isPortalAuthenticated(statusJson)) return true
-        val (secureJson, tlsReason) = checkPortalHttps(wifiNetwork)
+        val host = config.effectivePortalHost
+        val (secureJson, tlsReason) = checkPortalHttps(wifiNetwork, host)
         val activeData = if (secureJson != null) {
             if (CampusProtocol.isPortalAuthenticated(secureJson)) return true
             secureJson
         } else {
             if (!config.allowHttp) {
-                throw CampusLoginException("${tlsReason}，未发送密码。请查看连接设置")
+                throw CampusLoginException("${tlsReason}，未发送密码。请查看「账号与网络」")
             }
             statusJson
         }
         val pagePort = if (secureJson != null) 443 else 80
         var (ip, mac) = CampusProtocol.extractIpAndMac(activeData, null)
         if (!CampusProtocol.isValidPrivateIpv4(ip)) {
-            val html = portalRequest(wifiNetwork, "/", pagePort)
+            val html = portalRequest(wifiNetwork, "/", pagePort, host)
             val fallback = CampusProtocol.extractIpAndMac(activeData, html)
             ip = fallback.first
             mac = fallback.second
@@ -267,7 +275,7 @@ class CampusNetworkEngine(private val context: Context) {
         if (!CampusProtocol.isValidPrivateIpv4(ip)) {
             throw IOException("缺少校内私网地址")
         }
-        if (!verifyCampusSignature(wifiNetwork, pagePort)) {
+        if (config.campusId == "njts-pukou" && !verifyCampusSignature(wifiNetwork, pagePort, host)) {
             throw IOException("未识别南京铁道职业技术学院认证页")
         }
         val loginPort = if (secureJson != null) 443 else 801
@@ -278,7 +286,7 @@ class CampusNetworkEngine(private val context: Context) {
             ip = ip,
             mac = mac
         )
-        val raw = portalRequest(wifiNetwork, loginPath, loginPort)
+        val raw = portalRequest(wifiNetwork, loginPath, loginPort, host)
         val res = CampusProtocol.parseJsonp(raw)
         val okFlag = res.opt("result")?.toString()?.lowercase(Locale.ROOT)
         if (okFlag != "1" && okFlag != "ok") {
@@ -474,7 +482,7 @@ class CampusNetworkEngine(private val context: Context) {
                     portalStatus == "未认证" && config.user.isBlank() -> Triple(
                         "warn",
                         "校园网待认证",
-                        "请先在「连接设置」填写学号和密码，或手动打开校园认证页登录。"
+                        "请先在「账号与网络」填写学号和密码，或手动打开校园认证页登录。"
                     )
                     portalStatus == "未认证" && pausedReason.isNotEmpty() -> Triple(
                         "danger",
@@ -684,6 +692,47 @@ class CampusNetworkEngine(private val context: Context) {
                 settingsAction = "battery"
             )
         )
+    }
+
+    suspend fun benchmarkDns(): List<DnsBenchmarkItem> = withContext(Dispatchers.IO) {
+        val presets = listOf(
+            Triple("阿里 DNS", "223.5.5.5", "dns.alidns.com"),
+            Triple("腾讯 DNSPod", "119.29.29.29", "dot.pub"),
+            Triple("114 DNS", "114.114.114.114", "114.114.114.114"),
+            Triple("Cloudflare", "1.1.1.1", "1dot1dot1dot1.cloudflare-dns.com")
+        )
+        presets.map { (name, ip, doh) ->
+            DnsBenchmarkItem(name, ip, doh, probeUdpDns(ip))
+        }.sortedWith(compareBy({ it.ms == null }, { it.ms ?: Int.MAX_VALUE }))
+    }
+
+    private fun probeUdpDns(serverIp: String): Int? {
+        val samples = mutableListOf<Int>()
+        val query = byteArrayOf(
+            0x12, 0x34, 0x01, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0x03, 'w'.code.toByte(), 'w'.code.toByte(), 'w'.code.toByte(),
+            0x05, 'b'.code.toByte(), 'a'.code.toByte(), 'i'.code.toByte(), 'd'.code.toByte(), 'u'.code.toByte(),
+            0x03, 'c'.code.toByte(), 'o'.code.toByte(), 'm'.code.toByte(),
+            0x00, 0x00, 0x01, 0x00, 0x01
+        )
+        repeat(2) {
+            try {
+                java.net.DatagramSocket().use { sock ->
+                    sock.soTimeout = 1200
+                    val addr = InetAddress.getByName(serverIp)
+                    val start = System.nanoTime()
+                    sock.send(java.net.DatagramPacket(query, query.size, addr, 53))
+                    val buf = ByteArray(512)
+                    val resp = java.net.DatagramPacket(buf, buf.size)
+                    sock.receive(resp)
+                    if (resp.length >= 12 && buf[0] == 0x12.toByte() && buf[1] == 0x34.toByte()) {
+                        samples += ((System.nanoTime() - start) / 1_000_000L).toInt().coerceAtLeast(1)
+                    }
+                }
+            } catch (_: Exception) {
+            }
+        }
+        return if (samples.isEmpty()) null else samples.average().toInt().coerceAtLeast(1)
     }
 
     private fun rssiToPercent(rssi: Int): Int {

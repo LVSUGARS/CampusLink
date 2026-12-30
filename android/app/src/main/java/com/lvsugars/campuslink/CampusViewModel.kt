@@ -21,6 +21,8 @@ data class CampusUiState(
     val config: CampusConfig = CampusConfig(),
     val diagItems: List<DiagItem> = emptyList(),
     val diagBusy: Boolean = false,
+    val dnsBench: List<DnsBenchmarkItem> = emptyList(),
+    val dnsBenchBusy: Boolean = false,
     val events: List<EventEntry> = emptyList(),
     val outages: List<OutageRecord> = emptyList(),
     val httpsCheckText: String = "默认仅通过证书校验成功的 HTTPS 发送密码。",
@@ -150,6 +152,16 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
             _uiState.update { it.copy(testLoginBusy = false, testLoginResult = res) }
             logEvent("测试自动登录：[${res.status}] ${res.message}")
             if (res.ok) refreshStatus(manualRepair = false, checkOnly = true)
+        }
+    }
+
+    fun runDnsBenchmark() {
+        viewModelScope.launch {
+            _uiState.update { it.copy(dnsBenchBusy = true) }
+            val results = engine.benchmarkDns()
+            _uiState.update { it.copy(dnsBench = results, dnsBenchBusy = false) }
+            val best = results.firstOrNull { it.ms != null }
+            if (best != null) logEvent("DNS 测速完成 · 最快 ${best.name}（${best.ms} ms）")
         }
     }
 

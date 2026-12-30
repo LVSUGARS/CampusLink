@@ -277,9 +277,9 @@ class UpdateTests(unittest.TestCase):
     def test_upgrade_checks_hash_and_preserves_previous(self):
         asset = dict(name="CampusLink.exe", id=42, state="uploaded", size=5,
                      digest="sha256:"+hashlib.sha256(b"MZnew").hexdigest())
-        release = json.dumps(dict(tag_name="v1.2.0", assets=[asset])).encode()
+        release = json.dumps(dict(tag_name="v9.9.0", assets=[asset])).encode()
         with TemporaryDirectory() as folder, patch.object(updates.sys, "frozen", True, create=True), \
-                patch.object(updates, "info", dict(available=True, latest="1.2.0")):
+                patch.object(updates, "info", dict(available=True, latest="9.9.0")):
             exe = Path(folder) / "CampusLink.exe"
             exe.write_bytes(b"MZold")
             with patch.object(updates.sys, "executable", str(exe)), \
@@ -520,5 +520,198 @@ class V11StabilityTests(unittest.TestCase):
         self.assertEqual(calls, 2)
 
 
-if __name__ == "__main__":
-    unittest.main()
+class ProMultiCampusAndWifiTests(unittest.TestCase):
+    def test_parse_multiple_dorm_wifis_and_deduplicate(self):
+        import campus_profiles
+
+        names = campus_profiles.parse_wifi_names(
+            raw_dorms=["Dorm-5G", "Dorm-2.4G"],
+            include_default=True,
+            default_ssid="NTY",
+            legacy_dorm="Dorm-5G、Lab-WiFi, Dorm-3F",
+        )
+        self.assertEqual(names, ["NTY", "Dorm-5G", "Dorm-2.4G", "Lab-WiFi", "Dorm-3F"])
+
+    def test_reconnect_prefers_strongest_visible_trusted_wifi(self):
+        scan_out = """
+SSID 1 : Dorm-2.4G
+    BSSID 1 : aa:bb:cc:dd:ee:01
+        Signal : 42%
+SSID 2 : Dorm-5G
+    BSSID 1 : aa:bb:cc:dd:ee:02
+        Signal : 91%
+SSID 3 : Stranger-WiFi
+    BSSID 1 : aa:bb:cc:dd:ee:03
+        Signal : 99%
+"""
+        calls = []
+
+        def fake_wlan(*args):
+            calls.append(args)
+            if args[:2] == ("show", "networks"):
+                return scan_out
+            return ""
+
+        with patch.object(campus, "wlan", side_effect=fake_wlan), \
+                patch.object(campus, "wifi", side_effect=[("", "WLAN", ""), ("Dorm-5G", "WLAN", "91%")]), \
+                patch("campus.time.sleep"):
+            self.assertTrue(campus.reconnect(["Dorm-2.4G", "Dorm-5G"]))
+        connect_calls = [c for c in calls if c and c[0] == "connect"]
+        self.assertEqual(connect_calls[0], ("connect", "name=Dorm-5G"))
+
+    def test_multi_campus_portal_validation_blocks_public_ssrf(self):
+        import campus_profiles
+
+        self.assertEqual(campus_profiles.validate_portal_host("10.0.0.55"), "10.0.0.55")
+        self.assertEqual(campus_profiles.validate_portal_host("portal.njts.edu.cn"), "portal.njts.edu.cn")
+        with self.assertRaises(ValueError):
+            campus_profiles.validate_portal_host("8.8.8.8")
+        with self.assertRaises(ValueError):
+            campus_profiles.validate_portal_host("evil.example.com")
+        with self.assertRaises(ValueError):
+            campus_profiles.validate_portal_host("http://192.168.138.198/test")
+
+    def test_custom_campus_profile_login_uses_custom_host_and_suffix(self):
+        cfg = {
+            "user": "2024888",
+            "password": "pw",
+            "carrier": "电信",
+            "names": ["Campus-B"],
+            "campus_id": "custom-drcom",
+            "portal_host": "10.10.0.1",
+            "custom_suffix": "@ctcc",
+            "allow_http": True,
+        }
+        with patch.object(campus, "secure_status", return_value=(None, "HTTPS 不可用")), \
+                patch.object(campus, "wifi", return_value=("Campus-B", "WLAN", "85%")), \
+                patch.object(campus, "request", return_value='dr1003({"result":1})') as req:
+            self.assertTrue(campus.login("Campus-B", "WLAN", {"result": 0, "v46ip": "10.10.1.9"}, cfg))
+            self.assertEqual(req.call_args.kwargs.get("host"), "10.10.0.1")
+            self.assertIn("2024888%40ctcc", req.call_args.args[1])
+
+    def test_export_report_sanitizes_credentials(self):
+        old_cfg = dict(app.config)
+        try:
+            app.config.clear()
+            app.config.update(
+                user="2024001234",
+                password="SUPER_SECRET_PASSWORD",
+                carrier="联通",
+                names=["NTY", "Dorm-5G", "Dorm-2.4G"],
+                campus_id="njts-pukou",
+                allow_http=False,
+            )
+            with patch.object(app, "startup_registered", return_value=True):
+                report = app.export_report()
+            raw = json.dumps(report, ensure_ascii=False)
+            self.assertNotIn("SUPER_SECRET_PASSWORD", raw)
+            self.assertNotIn("2024001234", raw)
+            self.assertEqual(report["account"]["masked_id"], "202****34")
+            self.assertEqual(report["account"]["trusted_count"], 3)
+        finally:
+            app.config.clear()
+            app.config.update(old_cfg)
+
+    def test_speed_optimizer_parsers_and_dns_whitelist(self):
+        import speed_optimizer
+
+        wifi_5g = """
+    SSID                   : NTY
+    Radio type             : 802.11ax
+    Channel                : 149
+    Receive rate (Mbps)    : 866.7
+    Transmit rate (Mbps)   : 866.7
+    Signal                 : 92%
+"""
+        info_5g = speed_optimizer.parse_windows_wifi_link(wifi_5g)
+        self.assertEqual(info_5g["band"], "5 GHz")
+        self.assertEqual(info_5g["channel"], 149)
+        self.assertEqual(info_5g["level"], "ok")
+
+        wifi_24 = """
+    SSID                   : Dorm-2.4G
+    无线电类型             : 802.11n
+    信道                   : 6
+    接收速率(Mbps)         : 72.2
+    传输速率(Mbps)         : 72.2
+    信号                   : 70%
+"""
+        info_24 = speed_optimizer.parse_windows_wifi_link(wifi_24)
+        self.assertEqual(info_24["band"], "2.4 GHz")
+        self.assertEqual(info_24["level"], "warn")
+
+        tcp_bad = """
+Receive-Side Scaling State          : disabled
+Receive Window Auto-Tuning Level    : disabled
+ECN Capability                      : enabled
+"""
+        tcp = speed_optimizer.parse_windows_tcp_global(tcp_bad)
+        self.assertFalse(tcp["optimal"])
+        self.assertEqual(len(tcp["issues"]), 3)
+
+        with patch.object(speed_optimizer, "probe_dns_server", side_effect=[25, 11, 18, None, 40]):
+            ranked = speed_optimizer.benchmark_dns()
+            self.assertEqual(ranked[0]["id"], "dnspod")
+            self.assertEqual(ranked[0]["ms"], 11)
+            self.assertIsNone(ranked[-1]["ms"])
+
+        with self.assertRaises(ValueError):
+            speed_optimizer.apply_windows("dns", "evil-injection")
+
+    def test_tray_dynamic_icons_tooltip_and_widget_format(self):
+        import tray
+
+        for tone in ("ok", "vpn", "working", "warn", "danger"):
+            hicon = tray._build_status_hicon(tone)
+            self.assertTrue(hicon)
+            tray.gui.DestroyIcon(hicon)
+
+        snap = dict(
+            ssid="NTY",
+            signal="92%",
+            portal="已认证",
+            internet="可访问",
+            busy=False,
+            route=dict(vpn=False),
+            quality=dict(latency=14, limited=False),
+            message="校园网和互联网连接正常",
+        )
+        t_obj = tray.Tray(
+            show=lambda: None,
+            reconnect=lambda: None,
+            power=lambda _: None,
+            exit_app=lambda: None,
+            status_provider=lambda: snap,
+            widget_enabled=False,
+        )
+        t_obj._poll_live_info()
+        self.assertEqual(t_obj.tone, "ok")
+        tip = t_obj._tooltip_text()
+        self.assertIn("CampusLink", tip)
+        self.assertIn("NTY", tip)
+        self.assertIn("14ms", tip)
+        pill = t_obj._widget_line()
+        self.assertIn("NTY", pill)
+        self.assertIn("14ms", pill)
+
+        for mode in tray.WIDGET_MODES:
+            t_obj.widget_mode = mode
+            top, bot = t_obj._band_lines()
+            self.assertTrue(top)
+        t_obj.widget_mode = "smart"
+
+        snap["route"] = dict(vpn=True)
+        t_obj._poll_live_info()
+        self.assertEqual(t_obj.tone, "vpn")
+
+        snap["busy"] = True
+        t_obj._poll_live_info()
+        self.assertEqual(t_obj.tone, "working")
+
+        snap["busy"] = False
+        snap["ssid"] = ""
+        snap["internet"] = "检测失败"
+        t_obj._poll_live_info()
+        self.assertEqual(t_obj.tone, "danger")
+
+

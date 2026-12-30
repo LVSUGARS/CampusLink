@@ -5,7 +5,7 @@ a = Analysis(
     ['app.py'],
     pathex=[],
     binaries=[],
-    datas=[('index.html', '.'), ('app.ico', '.')],
+    datas=[('index.html', '.'), ('app.ico', '.'), ('locales/en.json', 'locales'), ('campuses.json', '.')],
     hiddenimports=[],
     hookspath=[],
     hooksconfig={},

@@ -1,0 +1,61 @@
+name: macOS Beta Build
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "macos/**"
+      - "index.html"
+      - "localization.py"
+      - "locales/**"
+      - ".github/workflows/macos-build.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "macos/**"
+      - "index.html"
+      - "localization.py"
+      - "locales/**"
+      - ".github/workflows/macos-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-macos-beta:
+    name: Test & Build macOS Beta (.app)
+    runs-on: macos-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install dependencies
+        run: |
+          python3 -m pip install --upgrade pip
+          python3 -m pip install psutil rumps pyinstaller
+
+      - name: Run macOS & localization unit tests
+        run: |
+          python3 -B -m unittest macos/test_macos.py test_localization.py -v
+
+      - name: Build CampusLink.app (Beta)
+        run: |
+          python3 macos/build_macos.py
+          ls -lh macos-dist/
+          cat macos-dist/SHA256SUMS-macos.txt
+
+      - name: Upload macOS Beta artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: CampusLink-macOS-arm64-Beta
+          path: |
+            macos-dist/CampusLink-macOS-*.zip
+            macos-dist/SHA256SUMS-macos.txt
+          retention-days: 90

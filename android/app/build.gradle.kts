@@ -7,13 +7,14 @@ plugins {
 android {
     namespace = "com.lvsugars.campuslink"
     compileSdk = 35
+    sourceSets["main"].assets.srcDir("../../locales")
 
     defaultConfig {
         applicationId = "com.lvsugars.campuslink"
         minSdk = 26
         targetSdk = 35
-        versionCode = 110
-        versionName = "1.1.0"
+        versionCode = 120
+        versionName = "1.2.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         vectorDrawables {
