@@ -1,27 +1,23 @@
 # CampusLink 校园网助手
 
-![Platform](https://img.shields.io/badge/Platform-Windows%2010%2F11%20x64-0ea5e9?style=flat-square)
-![Python](https://img.shields.io/badge/Python-3.12-38bdf8?style=flat-square)
-![Version](https://img.shields.io/badge/Release-v1.1.0-10b981?style=flat-square)
+![Platforms](https://img.shields.io/badge/Platform-Windows%20%7C%20Android%20%7C%20macOS%20Beta-0ea5e9?style=flat-square)
+![Languages](https://img.shields.io/badge/UI-中文%20%2F%20English-38bdf8?style=flat-square)
+![Tests](https://img.shields.io/badge/Tests-58%20Python%20%2B%20Android%20CI-10b981?style=flat-square)
 ![License](https://img.shields.io/badge/License-MIT-6366f1?style=flat-square)
 
-为**南京铁道职业技术学院（NJTS）**校园网编写的 Windows 桌面守护工具。一次配置后随系统登录静默驻留托盘，在断线、睡眠唤醒或切换宿舍/教学区 Wi-Fi 时自动恢复联网；故障时优先自愈，仅在需要本人处理时提醒。
+面向**南京铁道职业技术学院（NJTS）**及**多校区 / Dr.COM 通用校园网**的跨平台守护与网络诊断工具（**Windows 桌面端 · Android 原生客户端 · macOS Beta**）。一次配置后自动守护断线重连、多宿舍 Wi-Fi 优选切换、VPN 分路径共存、实时流量遥测、DNS/TCP 网速优化与脱敏排障报告导出。
 
-> 独立开源开发，未获学校官方背书。仅适配 `NTY` 与接入校园网的宿舍 Wi-Fi，请仅用于本人有权使用的网络与账号。
+> 独立开源开发，未获学校官方背书。默认开箱适配南京铁道职院浦口校区（`NTY` 与宿舍网络），同时内置「多校区通用」与「自定义 Dr.COM 网关」档案，请仅用于本人有权使用的网络与账号。
 
 ---
 
 ## 界面预览
 
-面板在本机离线运行（仅监听 `127.0.0.1` 随机端口），断网时仍可正常打开；支持**浅色 / 深色 / 跟随系统**三态切换与窄窗口自适应。
+桌面面板在本机离线运行（仅监听 `127.0.0.1` 随机端口），断网时仍可正常打开；支持**浅色 / 深色 / 跟随系统**三态切换与窄窗口自适应。
 
-Windows 和 Android 默认使用简体中文。点击顶部 **EN** 切换英文，点击 **中文** 切回，也可以在偏好设置中选择语言。语言选择保存在本机，无需重新登录。两端共用仓库根目录的 `locales/en.json`，构建 Android 时请保留该目录。
+Windows、macOS Beta 与 Android 均默认使用简体中文，支持一键切换 **中文 / English**（共用仓库根目录 `locales/en.json`），语言偏好持久化保存在本机，无需重新登录。
 
-Select **EN** in the top bar or choose **Preferences → Language → English**. Your choice is saved on this device.
-
-以下截图使用模拟数据。概览中的刻度环表示 Wi-Fi 信号强度，圆心颜色表示连接状态。
-
-在「网络概览」点开无线网络、校园认证、网络路径或互联网查看详情。「实时流量」可切换最近 20 秒或 60 秒，悬停在曲线上或聚焦图表后按左右方向键可查看单次采样。「连接记录」可切换运行日志和掉线记录。「断网修复」会优先列出异常项目，可勾选「仅看待处理」。
+Select **EN** in the top bar or choose **Preferences → Language → English**. Your preference is saved locally on this device.
 
 | 网络概览 · 夜景 | 网络概览 · 晨景 |
 | :---: | :---: |
@@ -31,68 +27,64 @@ Select **EN** in the top bar or choose **Preferences → Language → English**.
 | :---: | :---: |
 | ![Dark overview](docs/screenshots/overview-dark-en.png) | ![Light overview](docs/screenshots/overview-en.png) |
 
-| 断网修复 · Windows 八项诊断 | 账号与网络 · 账号验证与传输安全 |
+| 断网修复 · 八项诊断与网速优化 | 账号与网络 · 多校区档案与多 Wi-Fi 管理 |
 | :---: | :---: |
-| ![断网修复诊断](docs/screenshots/diagnostics.png) | ![账号与网络与测试自动登录](docs/screenshots/settings.png) |
+| ![断网修复与网速优化](docs/screenshots/diagnostics.png) | ![账号与网络设置](docs/screenshots/settings.png) |
 
-*(以上截图均来自脱敏后的本地演示环境，不含个人账号、宿舍 Wi-Fi 或真实网络信息。)*
+*(以上截图均来自脱敏后的本地演示环境，不含个人账号、真实宿舍 Wi-Fi 或凭据。)*
 
 ---
 
 ## 核心特性
 
-### 1. 多源外网容错与 VPN 共存
-- **分环节独立判断**：将 Wi-Fi、校内认证、DNS 解析、系统代理/VPN 路径与多源外网探测拆开展示，一眼定位卡在哪个环节。
-- **低开销防误判**：正常联网时仅发起 1 次主探测；主探测受限时自动按序查独立备用地址，不报断网、不重登、不触发修复。
-- **区分探测受限与真断网**：Ping 不通但 HTTP 网页正常时仅标注「探测受限」；严格区分认证页跳转、异常响应与真实连通。
-- **VPN / 代理友好**：校内认证通过 `IP_UNICAST_IF` 绑定至物理 WLAN 网卡，外网探测遵循当前系统代理/VPN 路径；不把正常虚拟网卡或本机代理判为故障，后台修复也不会改动代理和 VPN。
-- **不作无依据归因**：校内与外网均无明确回复时如实显示「暂时无法判断」，给出可执行排查步骤。
+### 1. 多宿舍 Wi-Fi 自动切换与多校区通用适配
+- **多 Wi-Fi 标签管理**：支持配置多个宿舍/实验室 Wi-Fi（最多 12 个，支持逐个添加、逗号/顿号批量输入与一键「添加当前 Wi-Fi」）。
+- **信号优选自动重连**：Windows 端通过 `netsh wlan show networks mode=bssid` 对比可见信任 Wi-Fi 的信号强度，优先连接信号最强者；后台巡检每 5 秒感应 SSID 切换，在教学区 `NTY` 与宿舍多个 Wi-Fi 间移动时即时复查并自动认证。
+- **多校区档案系统（`campuses.json`）**：内置「浦口校区（默认）」「多校区通用（Dr.COM 标准）」「自定义网关」三档配置，支持自定义认证网关（严格限制仅允许私网 IPv4 或 `.edu.cn`/内网域名以防 SSRF）、中国电信（`@telecom`）与自定义运营商后缀。
 
-### 2. 受控自动登录与传输保护
-- **测试自动登录**：位于账号设置旁，先预检目标网络、运营商模板、凭据完整性和 HTTPS 状态；已在线时诚实提示「当前已认证，尚未验证新密码」，**绝不主动注销现有会话**。
-- **严格 TLS 优先**：默认仅在学校认证页 HTTPS 证书校验通过时发送密码，禁止无提示降级；若校方接口证书不可用，需由用户知情确认并显式勾选后才允许校内 HTTP 登录。
-- **支持仅重连 Wi-Fi**：学号与密码同时留空时仅重连指定 Wi-Fi，不向学校提交任何凭据。
-- **防锁号持久化保护**：明确账号被拒后暂停自动提交，并以不含明文的凭据指纹持久化暂停状态，重启应用也不会反复提交错误密码；临时超时采用带上限的指数退避重试。
+### 2. 专业级实时流量遥测与脱敏日志导出
+- **专业实时流量面板**：支持 **20 秒 / 60 秒 / 5 分钟**三档时间窗、**暂停/继续波形**冻结尖峰、点击下载/上传卡片隔离单通道曲线；同步展示瞬时速率、峰值、均值、本次会话累计流量（KB/MB/GB）以及平均延迟、**延迟抖动（Jitter）**与丢包率。
+- **运行日志检索与导出**：会话日志容量扩充至 200 条，支持按级别（全部 / 仅异常 / 仅认证）与关键字检索；提供 **「复制脱敏日志（Markdown）」** 与 **「导出诊断报告（.json）」** 一键排障（严格屏蔽密码、原始学号与面板密钥）；Android 端支持一键系统分享脱敏诊断日志。
 
-### 3. 后台守护、断网统计与系统托盘
-- 登录 Windows 后通过当前用户 Run 项静默启动，不弹出浏览器窗口；关闭网页后后台持续守护，左击托盘图标可随时重开面板，右击可立即重连或彻底退出。
-- 睡眠唤醒、切换 Wi-Fi（如宿舍切到 `NTY`）即时复查；已连接手机热点或其他 Wi-Fi 时绝不抢占。
-- 单轮故障最多系统通知一次，恢复连接后自动重置提醒状态；连续掉线合并计为一次，自动排除休眠和退出时段，保留近 30 天记录。
+### 3. 真实网速优化（DNS 测速 · 无线频段 · TCP 协议栈）
+- **公共 DNS 实时测速**：发送真实 RFC-1035 UDP/53 查询包并发实测 **阿里 DNS / 腾讯 DNSPod / 114 DNS / 百度 DNS / Cloudflare** 的当前响应毫秒数，自动排序并标注最快推荐；经系统提权确认后**仅修改当前物理 Wi-Fi 网卡 IPv4 DNS 并清缓存**，随时可一键「恢复自动 DNS（DHCP）」。
+- **无线物理链路评估**：读取 Wi-Fi 协议、信道、频段（`2.4 GHz` / `5 GHz`）与收发协商速率，处于拥堵的 2.4 GHz 频段时主动给出切换建议。
+- **Windows TCP 栈体检**：检查接收窗口自动调优（`AutoTuning`）、接收端缩放（`RSS`）与易在校园路由引发卡顿的 `ECN` 标记，支持一键安全应用推荐参数。
 
-### 4. Windows 八项只读体检与安全修复
-- 只读扫描：物理网卡、IPv4 地址与网关、DHCP 服务、DNS 服务与解析、HOSTS 文件、Winsock 目录、系统代理与环境变量。
-- **安全边界**：一键修复仅按需启动 DHCP/DNS 服务、续租当前物理网卡动态 IP 或刷新 DNS 缓存；绝不自动重置 Winsock，不覆盖静态 IP、VPN、系统代理、HOSTS 或环境变量。
-- **可回滚备份**：查看 HOSTS 前自动在配置目录生成时间戳备份，并在面板底部提供一键恢复入口。
+### 4. 多源外网容错、VPN 共存与传输安全
+- **分环节定位故障**：将 Wi-Fi、校内认证、DNS、VPN/代理路径与 3 源外网探测拆开展示；主探测通过时零额外开销，单点受限时自动切备用探针不误报断网。
+- **VPN 物理直连共存**：Windows（`IP_UNICAST_IF`）、macOS（`IP_BOUND_IF`）与 Android（`Network.openConnection`）均将校内认证绑定至物理 Wi-Fi，外网流量继续走 VPN/代理。
+- **严格 TLS 优先与防锁号保护**：默认仅通过证书校验成功的 HTTPS 提交凭据，HTTP 明文登录必须用户知情确认；测试自动登录绝不注销当前在线会话；明确拒登后以无明文 SHA-256 指纹持久化暂停，重启不反复撞错密码。
 
-### 5. 校验式应用内更新
-- 仅从固定仓库 [LVSUGARS/CampusLink Releases](https://github.com/LVSUGARS/CampusLink/releases) 检查正式版，安装前核对版本号、文件大小与 **SHA-256 摘要**（注：摘要校验不等同于发行者代码签名），原程序自动备份为 `CampusLink.exe.previous`。
+### 5. 八项只读体检、安全修复与校验式更新
+- 只读检查物理网卡、IPv4/网关、DHCP、DNS、HOSTS、Winsock、系统代理与环境变量；一键修复严格保留静态 IP、VPN、代理、HOSTS 与环境变量，查看 HOSTS 前自动生成时间戳备份并支持一键恢复。
+- Windows 应用内更新仅信任 [LVSUGARS/CampusLink Releases](https://github.com/LVSUGARS/CampusLink/releases) 正式版，安装前校验版本、文件大小与 **SHA-256 摘要**并保留 `.previous` 备份。
 
 ---
 
 ## 快速开始
 
 ### Windows 桌面端
-1. 前往 [Releases](https://github.com/LVSUGARS/CampusLink/releases) 下载最新 `CampusLink-Windows.zip` 并完整解压到固定目录，双击 `CampusLink.exe`（无需安装 Python）。
-2. 先通过 Windows 系统连接并保存一次目标 Wi-Fi（`NTY` 或宿舍 Wi-Fi），确认 Windows 位置权限允许读取 Wi-Fi 名称。
-3. 在面板切换到「账号与网络」：选择运营商、核对信任的 Wi-Fi 名称、填写学号与密码（留空则仅重连 Wi-Fi），点击「检测 HTTPS」与「测试自动登录」核验。
-4. 进入「偏好设置」，开启「登录 Windows 后启动」与「断线后自动重连」，点击「保存并应用」即可。
+1. 前往 [Releases](https://github.com/LVSUGARS/CampusLink/releases) 下载 `CampusLink-Windows.zip` 解压至固定目录，双击 `CampusLink.exe`（免安装 Python）。
+2. 先在 Windows 中连接并保存目标校园/宿舍 Wi-Fi，确认系统位置权限允许读取 SSID。
+3. 打开「账号与网络」：按需选择校区档案、运营商与多个信任 Wi-Fi（可点「添加当前」一键收录），填写学号密码后点「测试自动登录」核验。
+4. 在「偏好设置」开启开机自启与断线自动重连；在「断网修复 → 网速优化」可随时测速并优选低延迟 DNS。
 
 ### Android 手机端（`android/`）
-- 底部导航可切换概览、诊断、记录、账号与偏好。在「账号」填写认证信息，在「偏好」配置后台 Wi-Fi 守护，点击「保存并应用」。
-- 原生 Kotlin + Jetpack Compose 实现，复用与 Windows 端一致的 NJTS Dr.COM 认证协议、多源容错、VPN 物理 Wi-Fi 绑定、Android Keystore AES-256-GCM 硬件加密存储、免定位特征识别、快捷设置磁贴（Quick Settings Tile）与后台 Wi-Fi 自动守护。
-- 每次提交至 `android/` 均由 [Android APK Build](https://github.com/LVSUGARS/CampusLink/actions/workflows/android-build.yml) 自动运行单元测试并编译 `CampusLink-Android-debug.apk`（可直接下载安装测试）与未签名 Release APK。
+- 原生 Kotlin + Jetpack Compose 实现，完整适配全面屏/挖孔屏/灵动岛顶部与底部手势安全区及输入法避让。
+- 支持多宿舍 Wi-Fi、多校区档案、Android Keystore AES-256-GCM 硬件加密存储、VPN 物理 Wi-Fi 绑定、免定位特征识别、快捷设置磁贴（Quick Settings Tile）、实时 UDP/53 DNS 测速与脱敏日志分享。
+- 每次提交均由 [Android APK Build](https://github.com/LVSUGARS/CampusLink/actions/workflows/android-build.yml) 自动跑通 JVM 单元测试并编译 Debug / Release APK。
 
 ### macOS 桌面端（Beta，`macos/`）
-- **Beta 说明**：基于与 Windows 一致的 Dr.COM 认证内核与旗舰双语 UI，适配 macOS 登录钥匙串（Keychain）、`LaunchAgent` 登录自启、原生菜单栏图标（`rumps`）与 `IP_BOUND_IF` VPN 共存，通过 [macOS Beta Build](https://github.com/LVSUGARS/CampusLink/actions/workflows/macos-build.yml) 在 `macos-latest` 自动跑通单元测试并打包 `CampusLink-macOS-arm64-beta.zip`。**目前尚未在真实 Mac 设备上完成实机校园网联调，标注为 Beta，欢迎有 Mac 的同学试用反馈。** 详细说明见 [macos/README.md](macos/README.md)。
+- **Beta 说明**：复用与 Windows 一致的 Dr.COM 认证内核、多校区档案、真实 DNS 测速优化与旗舰双语 UI，原生适配 **macOS 登录钥匙串（Keychain）**、`LaunchAgent` 登录自启、菜单栏常驻图标（`rumps`）与 `IP_BOUND_IF` VPN 共存，通过 [macOS Beta Build](https://github.com/LVSUGARS/CampusLink/actions/workflows/macos-build.yml) 在 `macos-latest` 自动完成单元测试与 `.app` 打包。**目前尚未在真实 Mac 设备完成校园网实机联调，标注为 Beta，欢迎有 Mac 的同学试用反馈。** 详见 [macos/README.md](macos/README.md)。
 
 ---
 
 ## 隐私与本机数据
 
-- **仅本机回环监听**：面板监听 `127.0.0.1` 随机端口，采用随机访问令牌与严格 `Content-Security-Policy` 防护。
-- **本机加密存储**：配置存于 `%LOCALAPPDATA%\NJTSCampusLink\settings.bin`，使用当前 Windows 用户的 DPAPI 加密，不上传任何服务器。
-- **最小化记录**：`outages.json` 仅保存断网时间、原因分类与恢复结果；`auth_pause.json` 仅存凭据 SHA-256 指纹用于防重启重复提交，不含明文账号密码。
-- **完整卸载**：先在「账号与网络」点击「清除本机账号与统计记录」（同时移除登录自启、凭据与统计），再到「偏好设置」点击「退出 CampusLink」，最后删除程序目录即可。
+- **仅本机回环监听**：桌面面板仅监听 `127.0.0.1` 随机端口，采用随机访问令牌与严格 `Content-Security-Policy` 防护。
+- **平台原生加密存储**：Windows 使用 DPAPI（`%LOCALAPPDATA%\NJTSCampusLink\settings.bin`），macOS 使用登录钥匙串（Keychain），Android 使用 Keystore AES-256-GCM，凭据不上传任何第三方服务器。
+- **脱敏导出保证**：导出的诊断报告与日志自动脱敏学号（如 `202****34`），绝不包含密码或面板密钥。
 
 更多安全说明见 [SECURITY.md](SECURITY.md)，版本变更记录见 [CHANGELOG.md](CHANGELOG.md)。
 
@@ -107,18 +99,18 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe -B -m unittest -v
 .\.venv\Scripts\python.exe -m PyInstaller --noconfirm CampusLink.spec
-Compress-Archive -Path dist\CampusLink.exe,使用说明.txt,LICENSE,licenses -DestinationPath CampusLink-Windows.zip -Force
 ```
 
-| 文件 | 主要职责 |
+| 文件 / 目录 | 主要职责 |
 |---|---|
-| `app.py` | 本机回环面板接口、DPAPI 配置、巡检退避、测试登录、通知与修复调度 |
-| `campus.py` | Wi-Fi 连接、校内认证、DNS、VPN/代理路径识别与多源外网检测 |
-| `diagnostics.py` | Windows 八项只读诊断、分级修复与 HOSTS 备份/恢复 |
-| `monitoring.py` / `tray.py` | ICMP 网络质量采样、掉线统计、系统托盘与电源事件守护 |
-| `updates.py` / `CampusLink.spec` | GitHub 正式版更新、SHA-256 摘要校验、进程接替与打包配置 |
-| `index.html` | 本地离线网络控制台（单文件 HTML/CSS/JS） |
-| `test_campus.py` | 40 项单元测试与稳定性回归套件 |
+| `app.py` / `index.html` | 本机回环控制台、DPAPI 配置、巡检守护、日志导出与旗舰双语单文件 UI |
+| `campus.py` / `campus_profiles.py` / `campuses.json` | 多校区 Dr.COM 档案、多 Wi-Fi 信号优选重连、VPN/代理与多源外网检测 |
+| `speed_optimizer.py` | 真实 UDP/53 公共 DNS 并发测速、Wi-Fi 频段速率评估与安全 TCP/DNS 调优 |
+| `diagnostics.py` / `monitoring.py` / `tray.py` / `updates.py` | 八项只读诊断、HOSTS 备份恢复、ICMP 延迟/抖动采样、系统托盘与校验更新 |
+| `localization.py` / `locales/en.json` | Windows / macOS / Android 三端共用的中英双语词库（820 词条） |
+| `android/` | 原生 Kotlin + Jetpack Compose 安卓客户端与 JVM 单元测试 |
+| `macos/` | macOS Beta 客户端（Keychain / LaunchAgent / 菜单栏 / 打包脚本与单测） |
+| `test_campus.py` / `test_localization.py` / `macos/test_macos.py` | 58 项跨平台单元测试与稳定性回归套件 |
 
 ---
 
@@ -130,6 +122,6 @@ Compress-Archive -Path dist\CampusLink.exe,使用说明.txt,LICENSE,licenses -De
 |---|---|---|---|
 | **CampusLink** | 本项目原创源码与文档 | MIT License | [LICENSE](LICENSE) |
 | **CPython (Python 3.12)** | 运行时与标准库 | PSF License Version 2 | [licenses/Python.txt](licenses/Python.txt) |
-| **psutil** | 网卡流量、接口与 Windows 服务检测 | BSD 3-Clause License | [licenses/psutil.txt](licenses/psutil.txt) |
+| **psutil** | 网卡流量、接口与系统服务检测 | BSD 3-Clause License | [licenses/psutil.txt](licenses/psutil.txt) |
 | **pywin32** | Windows DPAPI、托盘、电源事件与 UAC 调用 | PSF License | [pywin32-win32.txt](licenses/pywin32-win32.txt) · [pywin32-com.txt](licenses/pywin32-com.txt) · [pywin32-pythonwin.txt](licenses/pywin32-pythonwin.txt) |
-| **PyInstaller** | Windows 单文件可执行程序打包 | GPL-2.0 with Bootloader Exception | [licenses/PyInstaller.txt](licenses/PyInstaller.txt) |
+| **PyInstaller** | 桌面可执行程序与 `.app` 打包 | GPL-2.0 with Bootloader Exception | [licenses/PyInstaller.txt](licenses/PyInstaller.txt) |
