@@ -85,47 +85,89 @@ def _format_rate(kb, with_unit=False):
     return f"{kb:.0f} KB/s" if with_unit else f"{kb:.0f}K"
 
 
+def _dist_seg(px, py, ax, ay, bx, by):
+    vx, vy = bx - ax, by - ay
+    wx, wy = px - ax, py - ay
+    c1 = vx * wx + vy * wy
+    if c1 <= 0:
+        return math.hypot(px - ax, py - ay)
+    c2 = vx * vx + vy * vy
+    if c2 <= c1:
+        return math.hypot(px - bx, py - by)
+    t = c1 / c2
+    return math.hypot(px - (ax + t * vx), py - (ay + t * vy))
+
+
+def _dist_link1(x, y):
+    d = min(_dist_seg(x, y, 13.0, 20.0, 23.0, 10.0), _dist_seg(x, y, 33.0, 20.0, 28.0, 25.0))
+    cx, cy, r = 28.0, 15.0, 7.0710678
+    if (x - cx) - (y - cy) >= 0:
+        d = min(d, abs(math.hypot(x - cx, y - cy) - r))
+    return d
+
+
+def _dist_link2(x, y):
+    d = min(_dist_seg(x, y, 27.0, 20.0, 17.0, 30.0), _dist_seg(x, y, 7.0, 20.0, 12.0, 15.0))
+    cx, cy, r = 12.0, 25.0, 7.0710678
+    if (x - cx) - (y - cy) <= 0:
+        d = min(d, abs(math.hypot(x - cx, y - cy) - r))
+    return d
+
+
 def _build_status_hicon(tone="ok", size=32):
-    """生成 32x32 透明抗锯齿状态图标（蓝青底徽章 + Wi-Fi 弧 + 右下状态点）。"""
+    """生成 32x32 透明抗锯齿新版 CampusLink 双环 Logo 托盘图标 + 右下实时状态点。"""
     dot_r, dot_g, dot_b = _TONE_RGB.get(tone, _TONE_RGB["ok"])
     pixels = bytearray(size * size * 4)
-    cx = cy = (size - 1) / 2.0
+    scale = 46.0 / size
+    stroke_r = 3.4
+    aa = max(0.45, 1.15 * scale)
     for py in range(size):
-        y = size - 1 - py
+        y_top = size - 1 - py
+        vy = -3.0 + (y_top + 0.5) * scale
         for px in range(size):
-            x = px
-            dx = max(0.0, abs(x - cx) - (size / 2.0 - 8.5))
-            dy = max(0.0, abs(y - cy) - (size / 2.0 - 8.5))
-            dist_bg = math.hypot(dx, dy) - 7.5
-            bg_a = max(0.0, min(1.0, 0.5 - dist_bg))
+            vx = -3.0 + (px + 0.5) * scale
+            dx = max(0.0, abs(vx - 20.0) - (23.0 - 11.5))
+            dy = max(0.0, abs(vy - 20.0) - (23.0 - 11.5))
+            d_bg = math.hypot(dx, dy) - 11.5
+            bg_a = max(0.0, min(1.0, 0.5 - d_bg / aa))
             if bg_a <= 0.0:
                 continue
 
-            t = (x + y) / (2.0 * size)
-            r = int(18 * (1 - t) + 14 * t)
-            g = int(116 * (1 - t) + 64 * t)
-            b = int(232 * (1 - t) + 186 * t)
-            a = int(bg_a * 255)
+            # Frosted azure-white rounded squircle matching app.ico & dashboard brand
+            t = (vx + vy + 6.0) / 92.0
+            r = 248.0 * (1 - t) + 228.0 * t
+            g = 252.0 * (1 - t) + 243.0 * t
+            b = 255.0
+            a = int(round(bg_a * 255))
 
-            wx, wy = x - cx, (y - (cy + 5.0))
-            wr = math.hypot(wx, wy)
-            ang = math.atan2(-wy, wx)
-            in_cone = 0.72 <= ang <= (math.pi - 0.72)
-            wave = wr <= 2.3 or (in_cone and (abs(wr - 6.8) <= 1.35 or abs(wr - 11.8) <= 1.35))
-            if wave:
-                r, g, b = 244, 250, 255
+            # Link 1 (#3dd6fa cyan)
+            d1 = _dist_link1(vx, vy) - stroke_r
+            a1 = max(0.0, min(1.0, 0.5 - d1 / aa))
+            if a1 > 0:
+                r = r * (1 - a1) + 61.0 * a1
+                g = g * (1 - a1) + 214.0 * a1
+                b = b * (1 - a1) + 250.0 * a1
 
-            dd = math.hypot(x - (size - 6.5), y - (size - 6.5))
-            if dd <= 5.6:
+            # Link 2 (#2668ff royal blue)
+            d2 = _dist_link2(vx, vy) - stroke_r
+            a2 = max(0.0, min(1.0, 0.5 - d2 / aa))
+            if a2 > 0:
+                r = r * (1 - a2) + 38.0 * a2
+                g = g * (1 - a2) + 104.0 * a2
+                b = b * (1 - a2) + 255.0 * a2
+
+            # Bottom-right live status dot with crisp dark rim
+            dd = math.hypot(px - (size - 6.2), y_top - (size - 6.2))
+            if dd <= 5.8:
                 if dd <= 4.1:
                     r, g, b, a = dot_r, dot_g, dot_b, 255
                 else:
-                    r, g, b, a = 12, 24, 42, 255
+                    r, g, b, a = 15, 29, 51, 255
 
             idx = (py * size + px) * 4
-            pixels[idx] = b
-            pixels[idx + 1] = g
-            pixels[idx + 2] = r
+            pixels[idx] = int(round(b))
+            pixels[idx + 1] = int(round(g))
+            pixels[idx + 2] = int(round(r))
             pixels[idx + 3] = a
 
     and_mask = bytes(((size + 31) // 32) * 4 * size)

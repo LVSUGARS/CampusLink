@@ -19,6 +19,24 @@ def main():
     shutil.rmtree(DIST, ignore_errors=True)
     shutil.rmtree(BUILD, ignore_errors=True)
     DIST.mkdir(parents=True, exist_ok=True)
+    BUILD.mkdir(parents=True, exist_ok=True)
+
+    icon_arg = []
+    logo_png = ROOT / "docs" / "logo.png"
+    if logo_png.exists():
+        try:
+            iconset = BUILD / "CampusLink.iconset"
+            iconset.mkdir(parents=True, exist_ok=True)
+            for px in (16, 32, 64, 128, 256):
+                subprocess.run(["/usr/bin/sips", "-z", str(px), str(px), str(logo_png), "--out", str(iconset / f"icon_{px}x{px}.png")], check=True, capture_output=True)
+                if px <= 128:
+                    subprocess.run(["/usr/bin/sips", "-z", str(px * 2), str(px * 2), str(logo_png), "--out", str(iconset / f"icon_{px}x{px}@2x.png")], check=True, capture_output=True)
+            icns_path = BUILD / "CampusLink.icns"
+            subprocess.run(["/usr/bin/iconutil", "-c", "icns", str(iconset), "-o", str(icns_path)], check=True, capture_output=True)
+            if icns_path.exists():
+                icon_arg = ["--icon", str(icns_path)]
+        except Exception:
+            icon_arg = []
 
     cmd = [
         sys.executable,
@@ -29,6 +47,7 @@ def main():
         "--windowed",
         "--name",
         "CampusLink",
+        *icon_arg,
         "--osx-bundle-identifier",
         "com.lvsugars.campuslink",
         "--distpath",
