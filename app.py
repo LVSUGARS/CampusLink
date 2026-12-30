@@ -21,6 +21,7 @@ import campus
 import campus_profiles
 import diagnostics
 import monitoring
+import speed_optimizer
 import updates
 from tray import Tray
 from localization import Language
@@ -736,6 +737,17 @@ class Panel(BaseHTTPRequestHandler):
                 last_scan.clear()
                 last_scan.update(rows)
                 return self.reply(rows)
+            if self.path == "/speed-audit":
+                return self.reply(speed_optimizer.audit_windows())
+            if self.path == "/speed-apply":
+                if not fix_lock.acquire(blocking=False):
+                    return self.reply({"error": "已有修复任务在运行，请稍候。"}, 409)
+                try:
+                    msg = speed_optimizer.apply_windows(str(form.get("mode", "")), str(form.get("preset", "")))
+                    wake.set()
+                    return self.reply({"message": msg, "audit": speed_optimizer.audit_windows()})
+                finally:
+                    fix_lock.release()
             if self.path in ("/fix", "/auto-fix"):
                 if not fix_lock.acquire(blocking=False):
                     return self.reply({"error": "已有修复任务在运行，请稍候。"}, 409)

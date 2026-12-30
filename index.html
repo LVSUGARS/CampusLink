@@ -295,6 +295,29 @@
     .campusBox .between { gap:10px }
     #campusGroup { width:fit-content; max-width:100% }
     #customCampusFields { margin-top:14px; padding-top:14px; border-top:1px dashed var(--line) }
+    .optGrid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin-top:16px }
+    .optCard { padding:15px 16px; border-radius:14px; border:1px solid var(--line); background:color-mix(in srgb,var(--canvas) 74%,var(--paper)); display:flex; flex-direction:column; gap:8px }
+    .optCard[data-level=warn] { border-color:color-mix(in srgb,var(--warn) 42%,var(--line)); background:color-mix(in srgb,var(--warn) 6%,var(--paper)) }
+    .optCard[data-level=ok] { border-color:color-mix(in srgb,var(--ok) 32%,var(--line)) }
+    .optBig { font-size:20px; font-weight:700; font-family:Consolas,"SFMono-Regular",monospace; color:var(--text) }
+    .dnsList { display:grid; gap:10px; margin-top:16px }
+    .dnsRow { display:grid; grid-template-columns:minmax(130px,1.2fr) minmax(110px,1.6fr) 74px auto; align-items:center; gap:12px; padding:11px 14px; border-radius:12px; border:1px solid var(--line); background:color-mix(in srgb,var(--canvas) 62%,var(--paper)) }
+    .dnsRow.is-best { border-color:color-mix(in srgb,var(--ok) 45%,var(--line)); background:color-mix(in srgb,var(--ok) 7%,var(--paper)) }
+    .dnsName { display:flex; align-items:center; gap:7px; flex-wrap:wrap }
+    .dnsName b { font-size:14px; color:var(--text) }
+    .dnsName small { font-family:Consolas,"SFMono-Regular",monospace; font-size:11px }
+    .dnsTrack { height:8px; border-radius:999px; background:color-mix(in srgb,var(--line) 65%,transparent); overflow:hidden }
+    .dnsFill { height:100%; border-radius:999px; background:var(--ok); transition:width .3s ease }
+    .dnsFill.is-mid { background:var(--accent) }
+    .dnsFill.is-slow { background:var(--warn) }
+    .dnsMs { font-family:Consolas,"SFMono-Regular",monospace; font-size:13px; font-weight:700; text-align:right; color:var(--text) }
+    .dnsRow button { padding:6px 12px; font-size:12px; border-radius:9px }
+    #speedFeedback { margin-top:14px; padding:12px 16px; border-radius:12px; border-left:4px solid var(--ok); background:color-mix(in srgb,var(--ok) 8%,var(--paper)); font-size:13px }
+    @media(max-width:730px) {
+      .optGrid { grid-template-columns:minmax(0,1fr) }
+      .dnsRow { grid-template-columns:1fr auto; gap:8px }
+      .dnsTrack { grid-column:1/-1 }
+    }
     .rates svg { width:20px; color:var(--down); stroke-width:2.6; background:var(--tint); border-radius:7px; padding:3px }
     .rates>div+div svg { color:var(--ok); background:color-mix(in srgb,var(--up) 14%,transparent) }
     .rates b,.stats b { font-size:28px; font-weight:650; letter-spacing:-.7px; line-height:1.25 }
@@ -311,9 +334,9 @@
     #chartTooltip span::before { content:""; display:inline-block; width:7px; height:7px; margin-right:7px; background:#48c2ff; border-radius:50% }
     #chartTooltip span:last-child::before { background:#4fe1cc }
     .scale { display:flex; justify-content:space-between; color:var(--hint); font-size:11px; margin-top:4px }
-    .quality { margin-top:16px; padding-top:15px; border-top:1px solid var(--line); font-size:13px; color:var(--soft); gap:20px; flex-wrap:wrap }
+    .quality { margin-top:16px; padding-top:15px; border-top:1px solid var(--line); font-size:13px; color:var(--soft); gap:16px; flex-wrap:wrap }
     .quality b { color:var(--text); margin-left:5px }
-    .quality button { margin-left:auto }
+    .qualityActions { margin-left:auto; display:flex; align-items:center; gap:14px }
     .entry,.item { display:flex; align-items:center; gap:15px; padding:18px 0 }
     .entry time { flex:none; font-size:12px; color:var(--hint); padding:2px 8px; border-radius:999px; background:color-mix(in srgb,var(--line) 36%,transparent) }
     .entry div { overflow-wrap:anywhere }
@@ -690,7 +713,7 @@
         </div>
         <div class="scale"><span>60 秒前</span><span>45 秒</span><span>30 秒</span><span>15 秒</span><span>现在</span></div>
         <div class="quality">
-          <span>平均延迟 <b id="latency">—</b></span><span>抖动 <b id="jitter">—</b></span><span>丢包率 <b id="loss">—</b></span><button class="link" id="moreTraffic">采样详情 <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></button>
+          <span>平均延迟 <b id="latency">—</b></span><span>抖动 <b id="jitter">—</b></span><span>丢包率 <b id="loss">—</b></span><div class="qualityActions"><button class="link" id="openSpeedOptBtn">网速优化 <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></button><button class="link" id="moreTraffic">采样详情 <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></button></div>
         </div>
       </article>
       <article class="recent">
@@ -750,6 +773,36 @@
           <label class="filter"><input id="issuesOnly" type="checkbox" disabled>仅看待处理</label>
         </div>
         <div id="diagnosis"></div>
+      </article>
+      <article id="speedOptCard">
+        <div class="between">
+          <div>
+            <h2>网速优化</h2>
+            <p>物理带宽由校园网套餐决定，此项通过真实 DNS 测速、TCP 协议栈检查与无线频段评估降低解析与传输延迟。</p>
+          </div>
+          <div class="actions">
+            <button class="primary" id="speedAuditBtn">DNS 测速与评估</button>
+            <button class="secondary" id="restoreDnsBtn">恢复自动 DNS</button>
+          </div>
+        </div>
+        <div class="optGrid">
+          <div class="optCard" id="optWifiCard">
+            <div class="between"><b>无线物理链路</b><span class="tag" id="optWifiBand">—</span></div>
+            <div class="optBig" id="optWifiRate">—</div>
+            <p id="optWifiTip">点击「DNS 测速与评估」读取当前 Wi-Fi 频段与协商速率。</p>
+          </div>
+          <div class="optCard" id="optTcpCard">
+            <div class="between"><b>TCP 协议栈</b><span class="tag" id="optTcpState">—</span></div>
+            <div class="optBig" id="optTcpBrief">—</div>
+            <div class="between"><p id="optTcpTip">检查接收窗口自动调优、RSS 缩放与 ECN 兼容性。</p><button class="secondary" id="applyTcpBtn" hidden>一键优化 TCP</button></div>
+          </div>
+        </div>
+        <div class="between" style="margin-top:16px">
+          <b>公共 DNS 实时测速</b>
+          <small id="currentDnsText">点击上方按钮开始测速</small>
+        </div>
+        <div id="dnsBenchList" class="dnsList"></div>
+        <p id="speedFeedback" role="status" hidden></p>
       </article>
       <article>
         <h2>修复与恢复</h2>
@@ -1270,6 +1323,13 @@
       }
       all(".path button").forEach(button => button.onclick = () => showDetails(button.id.slice(4)));
       $("moreTraffic").onclick = () => showDetails("Traffic");
+      $("openSpeedOptBtn").onclick = () => {
+        switchTab("diagnostics");
+        setTimeout(() => {
+          $("speedOptCard").scrollIntoView({ behavior: "smooth", block: "start" });
+          if (!$("dnsBenchList").children.length && !$("speedAuditBtn").disabled) runSpeedAudit();
+        }, 60);
+      };
       function node(name, value, state, sub, rawSub = false) {
         $("node" + name).dataset.state = state;
         $("node" + name + "Val").querySelector(".signal")?.remove();
@@ -1846,6 +1906,102 @@
         });
         if (ok) runFix("restore-hosts", latestBackup.name);
       });
+
+      /* ===================================================================
+         Network Speed Optimization (Real UDP DNS Benchmark & TCP Audit)
+         =================================================================== */
+      function renderSpeedAudit(res) {
+        if (!res) return;
+        const w = res.wifi_link || {};
+        $("optWifiCard").dataset.level = w.level || "ok";
+        $("optWifiBand").className = "tag " + (w.level === "warn" ? "tag-warn" : w.level === "ok" ? "tag-ok" : "");
+        $("optWifiBand").textContent = [w.band, w.channel ? "CH " + w.channel : ""].filter(x => x && x !== "—").join(" · ") || "—";
+        $("optWifiRate").textContent = (w.rx_mbps != null && w.tx_mbps != null) ? `${w.rx_mbps} / ${w.tx_mbps} Mbps` : (w.radio || "—");
+        label($("optWifiTip"), w.tip || "—");
+
+        const tcp = res.tcp || {};
+        $("optTcpCard").dataset.level = tcp.optimal ? "ok" : "warn";
+        $("optTcpState").className = "tag " + (tcp.optimal ? "tag-ok" : "tag-warn");
+        label($("optTcpState"), tcp.optimal ? "已最优" : "可优化");
+        $("optTcpBrief").textContent = `AutoTune: ${tcp.autotuning || "—"} · RSS: ${tcp.rss || "—"}`;
+        label($("optTcpTip"), tcp.summary || "—");
+        $("applyTcpBtn").hidden = !!tcp.optimal;
+
+        const curDns = (res.current_dns || []).join(" / ");
+        label($("currentDnsText"), curDns ? `当前 DNS：${curDns}` : "当前 DNS：自动获取（DHCP）");
+
+        const list = res.dns_results || [];
+        const maxMs = Math.max(40, ...list.filter(x => x.ms != null).map(x => x.ms));
+        $("dnsBenchList").replaceChildren(...list.map((item, idx) => {
+          const isBest = idx === 0 && item.ok;
+          const row = element("div", null, "dnsRow" + (isBest ? " is-best" : ""));
+          const nameWrap = element("div", null, "dnsName");
+          nameWrap.append(element("b", item.name), element("small", item.primary));
+          if (isBest) nameWrap.append(element("span", "最快推荐", "tag tag-ok"));
+          const track = element("div", null, "dnsTrack");
+          const fill = element("div", null, "dnsFill " + (item.ms == null ? "" : item.ms <= 25 ? "" : item.ms <= 60 ? "is-mid" : "is-slow"));
+          fill.style.width = item.ms == null ? "0%" : Math.max(12, Math.min(100, Math.round((item.ms / maxMs) * 100))) + "%";
+          track.append(fill);
+          const msEl = element("span", item.ms == null ? "超时" : `${item.ms} ms`, "dnsMs");
+          const btn = element("button", "使用此 DNS", isBest ? "primary" : "secondary");
+          btn.disabled = !item.ok;
+          btn.onclick = () => applySpeedOptimization("dns", item.id, `${item.name}（${item.primary} / ${item.secondary}）`);
+          row.append(nameWrap, track, msEl, btn);
+          return row;
+        }));
+      }
+
+      async function runSpeedAudit() {
+        $("speedAuditBtn").disabled = true;
+        label($("speedAuditBtn"), "测速中…");
+        try {
+          const res = await api("speed-audit");
+          renderSpeedAudit(res);
+        } catch (err) {
+          $("speedFeedback").hidden = false;
+          label($("speedFeedback"), err.message || "测速失败");
+        } finally {
+          $("speedAuditBtn").disabled = false;
+          label($("speedAuditBtn"), "DNS 测速与评估");
+        }
+      }
+
+      async function applySpeedOptimization(mode, preset = "", displayName = "") {
+        const isTcp = mode === "tcp";
+        const isDhcp = mode === "dns" && preset === "dhcp";
+        const ok = await openModal({
+          title: isTcp ? "应用推荐 Windows TCP 参数？" : isDhcp ? "恢复自动获取 DNS（DHCP）？" : `切换物理网卡 DNS 为 ${displayName}？`,
+          subtitle: isTcp
+            ? "恢复 TCP 接收窗口自动调优（normal）、开启 RSS 接收端缩放、关闭易引发校园网丢包的 ECN，并刷新 DNS 缓存。"
+            : isDhcp
+              ? "将当前物理 Wi-Fi 网卡的 DNS 恢复为学校/路由器自动分配。"
+              : "仅修改当前物理 Wi-Fi 网卡的 IPv4 DNS 地址并刷新缓存，不影响 VPN 虚拟网卡与校园认证。",
+          tone: "info",
+          confirmLabel: "提权并应用",
+          impacts: [
+            { tag: "管理员提权", tone: "warn", text: "将弹出系统权限授权提示，取消授权不会改动任何设置。" },
+            { tag: "可随时还原", tone: "ok", text: "支持随时点击「恢复自动 DNS」一键切回默认设置。" }
+          ]
+        });
+        if (!ok) return;
+        $("speedAuditBtn").disabled = $("restoreDnsBtn").disabled = $("applyTcpBtn").disabled = true;
+        try {
+          const res = await api("speed-apply", { mode, preset });
+          $("speedFeedback").hidden = false;
+          label($("speedFeedback"), res.message || "优化已应用");
+          if (res.audit) renderSpeedAudit(res.audit);
+          toast(res.message || "优化已应用");
+        } catch (err) {
+          $("speedFeedback").hidden = false;
+          label($("speedFeedback"), err.message || "应用失败");
+        } finally {
+          $("speedAuditBtn").disabled = $("restoreDnsBtn").disabled = $("applyTcpBtn").disabled = false;
+        }
+      }
+
+      $("speedAuditBtn").addEventListener("click", runSpeedAudit);
+      $("restoreDnsBtn").addEventListener("click", () => applySpeedOptimization("dns", "dhcp"));
+      $("applyTcpBtn").addEventListener("click", () => applySpeedOptimization("tcp"));
 
       /* ===================================================================
          Settings & v1.1 Test Auto-Login

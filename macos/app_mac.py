@@ -24,6 +24,7 @@ if str(ROOT) not in sys.path:
 
 import campus_profiles  # noqa: E402
 from localization import Language  # noqa: E402
+import speed_optimizer  # noqa: E402
 
 try:
     from . import campus_mac as campus
@@ -601,6 +602,17 @@ class Panel(BaseHTTPRequestHandler):
                 last_scan.clear()
                 last_scan.update(rows)
                 return self.reply(rows)
+            if self.path == "/speed-audit":
+                return self.reply(speed_optimizer.audit_macos())
+            if self.path == "/speed-apply":
+                if not fix_lock.acquire(blocking=False):
+                    return self.reply({"error": "已有修复任务在运行，请稍候。"}, 409)
+                try:
+                    msg = speed_optimizer.apply_macos(str(form.get("mode", "")), str(form.get("preset", "")))
+                    wake.set()
+                    return self.reply({"message": msg, "audit": speed_optimizer.audit_macos()})
+                finally:
+                    fix_lock.release()
             if self.path in ("/fix", "/auto-fix"):
                 if not fix_lock.acquire(blocking=False):
                     return self.reply({"error": "已有修复任务在运行，请稍候。"}, 409)

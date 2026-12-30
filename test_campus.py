@@ -611,3 +611,50 @@ SSID 3 : Stranger-WiFi
         finally:
             app.config.clear()
             app.config.update(old_cfg)
+
+    def test_speed_optimizer_parsers_and_dns_whitelist(self):
+        import speed_optimizer
+
+        wifi_5g = """
+    SSID                   : NTY
+    Radio type             : 802.11ax
+    Channel                : 149
+    Receive rate (Mbps)    : 866.7
+    Transmit rate (Mbps)   : 866.7
+    Signal                 : 92%
+"""
+        info_5g = speed_optimizer.parse_windows_wifi_link(wifi_5g)
+        self.assertEqual(info_5g["band"], "5 GHz")
+        self.assertEqual(info_5g["channel"], 149)
+        self.assertEqual(info_5g["level"], "ok")
+
+        wifi_24 = """
+    SSID                   : Dorm-2.4G
+    无线电类型             : 802.11n
+    信道                   : 6
+    接收速率(Mbps)         : 72.2
+    传输速率(Mbps)         : 72.2
+    信号                   : 70%
+"""
+        info_24 = speed_optimizer.parse_windows_wifi_link(wifi_24)
+        self.assertEqual(info_24["band"], "2.4 GHz")
+        self.assertEqual(info_24["level"], "warn")
+
+        tcp_bad = """
+Receive-Side Scaling State          : disabled
+Receive Window Auto-Tuning Level    : disabled
+ECN Capability                      : enabled
+"""
+        tcp = speed_optimizer.parse_windows_tcp_global(tcp_bad)
+        self.assertFalse(tcp["optimal"])
+        self.assertEqual(len(tcp["issues"]), 3)
+
+        with patch.object(speed_optimizer, "probe_dns_server", side_effect=[25, 11, 18, None, 40]):
+            ranked = speed_optimizer.benchmark_dns()
+            self.assertEqual(ranked[0]["id"], "dnspod")
+            self.assertEqual(ranked[0]["ms"], 11)
+            self.assertIsNone(ranked[-1]["ms"])
+
+        with self.assertRaises(ValueError):
+            speed_optimizer.apply_windows("dns", "evil-injection")
+

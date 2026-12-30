@@ -77,6 +77,13 @@ data class TestLoginResult(
     val message: String
 )
 
+data class DnsBenchmarkItem(
+    val name: String,
+    val ip: String,
+    val dohHost: String,
+    val ms: Int?
+)
+
 class CampusNetworkEngine(private val context: Context) {
     private val appContext = context.applicationContext
     private val cm = appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
@@ -685,6 +692,47 @@ class CampusNetworkEngine(private val context: Context) {
                 settingsAction = "battery"
             )
         )
+    }
+
+    suspend fun benchmarkDns(): List<DnsBenchmarkItem> = withContext(Dispatchers.IO) {
+        val presets = listOf(
+            Triple("阿里 DNS", "223.5.5.5", "dns.alidns.com"),
+            Triple("腾讯 DNSPod", "119.29.29.29", "dot.pub"),
+            Triple("114 DNS", "114.114.114.114", "114.114.114.114"),
+            Triple("Cloudflare", "1.1.1.1", "1dot1dot1dot1.cloudflare-dns.com")
+        )
+        presets.map { (name, ip, doh) ->
+            DnsBenchmarkItem(name, ip, doh, probeUdpDns(ip))
+        }.sortedWith(compareBy({ it.ms == null }, { it.ms ?: Int.MAX_VALUE }))
+    }
+
+    private fun probeUdpDns(serverIp: String): Int? {
+        val samples = mutableListOf<Int>()
+        val query = byteArrayOf(
+            0x12, 0x34, 0x01, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+            0x03, 'w'.code.toByte(), 'w'.code.toByte(), 'w'.code.toByte(),
+            0x05, 'b'.code.toByte(), 'a'.code.toByte(), 'i'.code.toByte(), 'd'.code.toByte(), 'u'.code.toByte(),
+            0x03, 'c'.code.toByte(), 'o'.code.toByte(), 'm'.code.toByte(),
+            0x00, 0x00, 0x01, 0x00, 0x01
+        )
+        repeat(2) {
+            try {
+                java.net.DatagramSocket().use { sock ->
+                    sock.soTimeout = 1200
+                    val addr = InetAddress.getByName(serverIp)
+                    val start = System.nanoTime()
+                    sock.send(java.net.DatagramPacket(query, query.size, addr, 53))
+                    val buf = ByteArray(512)
+                    val resp = java.net.DatagramPacket(buf, buf.size)
+                    sock.receive(resp)
+                    if (resp.length >= 12 && buf[0] == 0x12.toByte() && buf[1] == 0x34.toByte()) {
+                        samples += ((System.nanoTime() - start) / 1_000_000L).toInt().coerceAtLeast(1)
+                    }
+                }
+            } catch (_: Exception) {
+            }
+        }
+        return if (samples.isEmpty()) null else samples.average().toInt().coerceAtLeast(1)
     }
 
     private fun rssiToPercent(rssi: Int): Int {

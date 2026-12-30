@@ -220,7 +220,7 @@ private fun CampusLinkApp(vm: CampusViewModel, state: CampusUiState, dark: Boole
                     Page.Overview -> Overview(state, dark, { page = it }) {
                         vm.refreshStatus(manualRepair = true)
                     }
-                    Page.Diagnostics -> Diagnostics(state, vm::runDiagnostics)
+                    Page.Diagnostics -> Diagnostics(state, vm::runDiagnostics, vm::runDnsBenchmark)
                     Page.History -> History(state)
                     Page.Account -> Account(state, draft, { edits = it.copy(themeMode = ThemeMode.SYSTEM) }, vm)
                     Page.Preferences -> Preferences(draft, { edits = it.copy(themeMode = ThemeMode.SYSTEM) }, vm::cycleTheme)
@@ -589,7 +589,7 @@ private fun shareSanitizedReport(context: Context, state: CampusUiState) {
 }
 
 @Composable
-private fun Diagnostics(state: CampusUiState, scan: () -> Unit) {
+private fun Diagnostics(state: CampusUiState, scan: () -> Unit, benchDns: () -> Unit) {
     val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
     val priority = mapOf("warn" to 0, "info" to 1, "ok" to 2)
@@ -614,6 +614,42 @@ private fun Diagnostics(state: CampusUiState, scan: () -> Unit) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             Button(onClick = scan, enabled = !state.diagBusy) { Text(ui("重新检查")) }
             FilterChip(onlyIssues, { onlyIssues = !onlyIssues }, { Text(ui("仅看待处理")) })
+        }
+    }
+    Sheet("网速优化") {
+        Note("实测公共 DNS 解析延迟，推荐在系统「私人 DNS」中填写最快的 DoT 地址以降低网页打开延迟。")
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Button(onClick = benchDns, enabled = !state.dnsBenchBusy) {
+                Text(ui(if (state.dnsBenchBusy) "测速中…" else "DNS 测速与评估"))
+            }
+            OutlinedButton(onClick = { openAndroidSetting(context, "wireless") }) {
+                Text(ui("网络设置"))
+            }
+        }
+        if (state.dnsBenchBusy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        state.dnsBench.forEachIndexed { idx, item ->
+            val best = idx == 0 && item.ms != null
+            val tint = if (best) colors.secondary else colors.primary
+            val shape = RoundedCornerShape(12.dp)
+            Row(
+                Modifier.fillMaxWidth().clip(shape)
+                    .background(tint.copy(alpha = if (best) .10f else .04f))
+                    .border(1.dp, tint.copy(alpha = if (best) .35f else .18f), shape)
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text(ui(item.name) + if (best) " · " + ui("最快推荐") else "", fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                    Text("${item.ip} · ${item.dohHost}", fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = colors.onSurfaceVariant)
+                }
+                Text(
+                    item.ms?.let { "$it ms" } ?: ui("超时"),
+                    fontFamily = FontFamily.Monospace,
+                    fontWeight = FontWeight.Bold,
+                    color = if (item.ms != null && item.ms <= 30) colors.secondary else colors.onSurface
+                )
+            }
         }
     }
     if (!state.diagBusy) {
