@@ -1,6 +1,9 @@
 package com.lvsugars.campuslink
 
 import android.app.Application
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Dispatchers
@@ -15,6 +18,8 @@ import java.util.Date
 import java.util.Locale
 
 data class EventEntry(val time: String, val text: String)
+
+data class SetupDraft(val config: CampusConfig, val step: Int = 1)
 
 data class CampusUiState(
     val snapshot: NetworkSnapshot = NetworkSnapshot(busy = true),
@@ -42,6 +47,14 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         )
     )
     val uiState: StateFlow<CampusUiState> = _uiState.asStateFlow()
+
+    // Keep the draft across rotations without writing credentials to saved instance state.
+    var setup by mutableStateOf(if (store.needsSetup()) SetupDraft(uiState.value.config) else null)
+
+    fun skipSetup() {
+        store.skipSetup()
+        setup = null
+    }
 
     init {
         refreshStatus(manualRepair = false, checkOnly = true)
@@ -95,20 +108,14 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         }
     }
 
-    fun saveConfig(updated: CampusConfig) {
-        if (updated.user.contains("@")) {
-            _uiState.update { it.copy(toastMessage = "学号无需填写 @ 后缀") }
-            return
-        }
-        if ((updated.user.isBlank()) != (updated.password.isBlank())) {
-            _uiState.update { it.copy(toastMessage = "请同时填写学号和密码，或两项均留空") }
-            return
-        }
-        if (updated.allowedSsids.isEmpty() && !updated.allowPortalFingerprint) {
-            _uiState.update { it.copy(toastMessage = "请至少指定一个校园 Wi-Fi 或启用免定位特征识别") }
+    fun saveConfig(updated: CampusConfig, checkOnly: Boolean = false) {
+        val error = updated.accountError() ?: updated.networkError()
+        if (error != null) {
+            _uiState.update { it.copy(toastMessage = error) }
             return
         }
         store.saveConfig(updated)
+        setup = null
         store.clearAuthPause()
         if (updated.guardianEnabled) {
             CampusGuardianService.start(getApplication())
@@ -117,7 +124,7 @@ class CampusViewModel(application: Application) : AndroidViewModel(application) 
         }
         _uiState.update { it.copy(config = updated, toastMessage = "设置已加密保存") }
         logEvent("连接设置已保存并加密写入 Keystore")
-        refreshStatus(manualRepair = false, checkOnly = false)
+        refreshStatus(manualRepair = false, checkOnly = checkOnly || updated.guardianEnabled)
     }
 
     fun cycleTheme() {

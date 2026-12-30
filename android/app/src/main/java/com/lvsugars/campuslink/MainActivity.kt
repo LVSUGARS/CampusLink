@@ -3,7 +3,6 @@ package com.lvsugars.campuslink
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color as AndroidColor
-import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
@@ -61,6 +60,11 @@ class MainActivity : ComponentActivity() {
         setContent {
             val vm: CampusViewModel = viewModel()
             val state by vm.uiState.collectAsState()
+            LaunchedEffect(Unit) {
+                if (savedInstanceState == null && state.config.guardianEnabled) {
+                    CampusGuardianService.start(this@MainActivity)
+                }
+            }
             val language = remember { Language.of(applicationContext) }
             CampusLinkTheme(state.config.themeMode) { dark ->
                 DisposableEffect(dark) {
@@ -85,7 +89,10 @@ class MainActivity : ComponentActivity() {
                     }
                 }
                 CompositionLocalProvider(LocalLanguage provides language) {
-                    CampusLinkApp(vm, state, dark)
+                    CampusLinkApp(vm, state, dark) {
+                        CampusGuardianService.stop(this@MainActivity)
+                        finishAndRemoveTask()
+                    }
                 }
             }
         }
@@ -99,21 +106,33 @@ private enum class Page(val title: String, val label: String, val icon: ImageVec
     Overview("网络概览", "概览", Icons.Rounded.Dashboard),
     Diagnostics("链路诊断", "诊断", Icons.Rounded.NetworkCheck),
     History("连接记录", "记录", Icons.Rounded.History),
-    Account("配置账号与网络", "配置", Icons.Rounded.ManageAccounts),
-    Preferences("偏好设置", "偏好", Icons.Rounded.Tune)
+    Account("连接配置", "配置", Icons.Rounded.Tune)
 }
 
 @Composable
 @OptIn(ExperimentalLayoutApi::class)
-private fun CampusLinkApp(vm: CampusViewModel, state: CampusUiState, dark: Boolean) {
+private fun CampusLinkApp(vm: CampusViewModel, state: CampusUiState, dark: Boolean, exit: () -> Unit) {
     var page by rememberSaveable { mutableStateOf(Page.Overview) }
+    var section by rememberSaveable { mutableStateOf<ConfigSection?>(null) }
+    fun navigate(destination: Page, detail: ConfigSection? = null) {
+        section = detail
+        page = destination
+    }
     val language = LocalLanguage.current
     val snackbar = remember { SnackbarHostState() }
     val palette = MaterialTheme.colorScheme
     // Keep edits in memory across pages without serializing credentials to saved state.
     val stored = state.config.copy(themeMode = ThemeMode.SYSTEM)
     var edits by remember(stored) { mutableStateOf(stored) }
-    val draft = edits.copy(themeMode = state.config.themeMode)
+    val setup = vm.setup
+    val draft = (setup?.config ?: edits).copy(themeMode = state.config.themeMode)
+    fun edit(config: CampusConfig) {
+        if (setup != null) vm.setup = setup.copy(config = config)
+        else edits = config.copy(themeMode = ThemeMode.SYSTEM)
+    }
+    fun startSetup() {
+        vm.setup = SetupDraft(draft)
+    }
     var pendingHttp by remember { mutableStateOf<((CampusConfig) -> Unit)?>(null) }
     val form = draft.copy(user = draft.user.trim(), dormWifi = draft.dormWifi.trim())
     fun submit(action: (CampusConfig) -> Unit) {
@@ -129,14 +148,36 @@ private fun CampusLinkApp(vm: CampusViewModel, state: CampusUiState, dark: Boole
             dismissButton = { TextButton(onClick = { pendingHttp = null }) { Text(ui("取消")) } },
             confirmButton = {
                 Button(onClick = {
-                    edits = edits.copy(allowHttp = true)
+                    edit(draft.copy(allowHttp = true))
                     pendingHttp?.invoke(form.copy(allowHttp = true))
                     pendingHttp = null
                 }) { Text(ui("我了解风险，允许")) }
             }
         )
     }
-    BackHandler(page != Page.Overview) { page = Page.Overview }
+    if (setup != null) {
+        SetupWizard(
+            setup.step, state, draft, ::edit,
+            enableHttp = { pendingHttp = {} },
+            skip = vm::skipSetup,
+            back = { vm.setup = setup.copy(step = setup.step - 1) },
+            next = {
+                if (setup.step == 2) submit { vm.setup = SetupDraft(it, 3) }
+                else vm.setup = setup.copy(step = setup.step + 1)
+            },
+            finish = { checkOnly ->
+                submit {
+                    vm.saveConfig(it, checkOnly)
+                    edits = it.copy(themeMode = ThemeMode.SYSTEM)
+                    navigate(Page.Overview)
+                }
+            }
+        )
+        return
+    }
+    BackHandler(page != Page.Overview) {
+        if (section != null) section = null else navigate(Page.Overview)
+    }
     LaunchedEffect(state.toastMessage) {
         state.toastMessage?.let {
             snackbar.showSnackbar(language.text(it))
@@ -162,10 +203,15 @@ private fun CampusLinkApp(vm: CampusViewModel, state: CampusUiState, dark: Boole
                         .padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text(ui(page.title), Modifier.weight(1f), fontSize = if (language.english) 19.sp else 22.sp,
+                    if (section != null) {
+                        IconButton(onClick = { section = null }) {
+                            Icon(Icons.Rounded.ArrowBack, ui("返回"))
+                        }
+                    }
+                    Text(ui(section?.title ?: page.title), Modifier.weight(1f), fontSize = if (language.english) 19.sp else 22.sp,
                         fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    if (state.config.guardianEnabled) {
-                        IconButton(onClick = { page = Page.Preferences }) {
+                    if (page == Page.Overview && state.config.guardianEnabled) {
+                        IconButton(onClick = { navigate(Page.Account, ConfigSection.Guard) }) {
                             Icon(Icons.Rounded.VerifiedUser, ui("已启用后台守护"), tint = palette.secondary)
                         }
                     }
@@ -207,7 +253,7 @@ private fun CampusLinkApp(vm: CampusViewModel, state: CampusUiState, dark: Boole
                         ) {
                             Text(ui("有未保存的更改"), Modifier.weight(1f), fontSize = 12.sp)
                             TextButton(onClick = { edits = stored }) { Text(ui("还原")) }
-                            Button(onClick = { submit(vm::saveConfig) }) {
+                            Button(onClick = { submit { vm.saveConfig(it) } }) {
                                 Text(if (language.english) "Save" else "保存并应用")
                             }
                         }
@@ -223,7 +269,7 @@ private fun CampusLinkApp(vm: CampusViewModel, state: CampusUiState, dark: Boole
                     Page.entries.forEach { destination ->
                         NavigationBarItem(
                             selected = page == destination,
-                            onClick = { page = destination },
+                            onClick = { navigate(destination) },
                             icon = { Icon(destination.icon, null) },
                             label = { Text(if (language.english && destination == Page.Account) "Setup" else ui(destination.label), fontSize = 11.sp, maxLines = 1) },
                             colors = NavigationBarItemDefaults.colors(
@@ -237,7 +283,7 @@ private fun CampusLinkApp(vm: CampusViewModel, state: CampusUiState, dark: Boole
             }
         }
     ) { insets ->
-        key(page) {
+        key(page, section) {
             Column(
                 Modifier.padding(insets).consumeWindowInsets(insets).fillMaxSize()
                     .background(Brush.verticalGradient(listOf(palette.primary.copy(alpha = .055f), Color.Transparent)))
@@ -245,17 +291,27 @@ private fun CampusLinkApp(vm: CampusViewModel, state: CampusUiState, dark: Boole
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 when (page) {
-                    Page.Overview -> Overview(state, dark, { page = it }) {
+                    Page.Overview -> Overview(state, dark, {
+                        if (it == Page.Account && state.config.user.isBlank()) startSetup()
+                        else if (it == Page.Account) navigate(it, ConfigSection.Login)
+                        else navigate(it)
+                    }) {
                         vm.refreshStatus(manualRepair = true)
                     }
-                    Page.Diagnostics -> Diagnostics(state, vm::runDiagnostics, vm::runDnsBenchmark)
+                    Page.Diagnostics -> Diagnostics(state, vm::runDiagnostics, vm::runDnsBenchmark) {
+                        navigate(Page.Account, ConfigSection.Guard)
+                    }
                     Page.History -> History(state)
-                    Page.Account -> Account(
-                        state, draft, { edits = it.copy(themeMode = ThemeMode.SYSTEM) }, vm,
-                        enableHttp = { pendingHttp = {} },
-                        testLogin = { submit(vm::testAutoLogin) }
-                    )
-                    Page.Preferences -> Preferences(draft, { edits = it.copy(themeMode = ThemeMode.SYSTEM) }, vm::cycleTheme)
+                    Page.Account -> when (section) {
+                        null -> ConfigurationHome(draft, ::startSetup, exit) { section = it }
+                        ConfigSection.Login -> Account(state, draft, ::edit, vm,
+                            enableHttp = { pendingHttp = {} },
+                            testLogin = { submit(vm::testAutoLogin) }
+                        )
+                        ConfigSection.Network -> Sheet("信任的网络") { NetworkFields(state, draft, ::edit) }
+                        ConfigSection.Guard -> ProtectionFields(draft, ::edit)
+                        ConfigSection.Appearance -> Preferences(draft, vm::cycleTheme)
+                    }
                 }
             }
         }
@@ -624,7 +680,7 @@ private fun shareSanitizedReport(context: Context, state: CampusUiState) {
 
 @Composable
 @OptIn(ExperimentalLayoutApi::class)
-private fun Diagnostics(state: CampusUiState, scan: () -> Unit, benchDns: () -> Unit) {
+private fun Diagnostics(state: CampusUiState, scan: () -> Unit, benchDns: () -> Unit, openGuard: () -> Unit) {
     val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
     val priority = mapOf("warn" to 0, "info" to 1, "ok" to 2)
@@ -716,7 +772,10 @@ private fun Diagnostics(state: CampusUiState, scan: () -> Unit, benchDns: () -> 
                     }
                     Note(item.message)
                     if (!item.actionLabel.isNullOrBlank() && !item.settingsAction.isNullOrBlank()) {
-                        OutlinedButton(onClick = { openAndroidSetting(context, item.settingsAction) }) { Text(ui(item.actionLabel)) }
+                        OutlinedButton(onClick = {
+                            if (item.settingsAction == "guard") openGuard()
+                            else openAndroidSetting(context, item.settingsAction)
+                        }) { Text(ui(item.actionLabel)) }
                     }
                 }
             }
@@ -728,10 +787,6 @@ private fun openAndroidSetting(context: Context, action: String) {
     val intent = when (action) {
         "wifi" -> Intent(Settings.ACTION_WIFI_SETTINGS)
         "vpn" -> Intent(Settings.ACTION_VPN_SETTINGS)
-        "battery" -> Intent(
-            Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
-            Uri.parse("package:${context.packageName}")
-        )
         else -> Intent(Settings.ACTION_WIRELESS_SETTINGS)
     }.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
