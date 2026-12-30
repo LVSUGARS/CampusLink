@@ -2,10 +2,12 @@ package com.lvsugars.campuslink
 
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color as AndroidColor
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -60,6 +62,21 @@ class MainActivity : ComponentActivity() {
             val state by vm.uiState.collectAsState()
             val language = remember { Language.of(applicationContext) }
             CampusLinkTheme(state.config.themeMode) { dark ->
+                DisposableEffect(dark) {
+                    enableEdgeToEdge(
+                        statusBarStyle = if (dark) {
+                            SystemBarStyle.dark(AndroidColor.TRANSPARENT)
+                        } else {
+                            SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
+                        },
+                        navigationBarStyle = if (dark) {
+                            SystemBarStyle.dark(AndroidColor.TRANSPARENT)
+                        } else {
+                            SystemBarStyle.light(AndroidColor.TRANSPARENT, AndroidColor.TRANSPARENT)
+                        }
+                    )
+                    onDispose {}
+                }
                 SideEffect {
                     WindowCompat.getInsetsController(window, window.decorView).apply {
                         isAppearanceLightStatusBars = !dark
@@ -102,47 +119,63 @@ private fun CampusLinkApp(vm: CampusViewModel, state: CampusUiState, dark: Boole
     LaunchedEffect(page) {
         if (page == Page.Diagnostics && !state.diagBusy && state.diagItems.isEmpty()) vm.runDiagnostics()
     }
+    val safeSystemInsets = WindowInsets.systemBars.union(WindowInsets.displayCutout)
+    val topSafeInsets = WindowInsets.statusBars.union(WindowInsets.displayCutout)
+        .only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+    val bottomSafeInsets = WindowInsets.navigationBars.union(WindowInsets.displayCutout)
+        .only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal)
     Scaffold(
+        contentWindowInsets = safeSystemInsets,
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
-            Row(
-                Modifier.fillMaxWidth().statusBarsPadding().padding(start = 20.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(ui(page.title), Modifier.weight(1f), fontSize = if (language.english) 19.sp else 22.sp,
-                    fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                if (state.config.guardianEnabled) {
-                    IconButton(onClick = { page = Page.Preferences }) {
-                        Icon(Icons.Rounded.VerifiedUser, ui("已启用后台守护"), tint = palette.secondary)
+            Surface(color = palette.background) {
+                Row(
+                    Modifier.fillMaxWidth()
+                        .windowInsetsPadding(topSafeInsets)
+                        .padding(start = 20.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(ui(page.title), Modifier.weight(1f), fontSize = if (language.english) 19.sp else 22.sp,
+                        fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                    if (state.config.guardianEnabled) {
+                        IconButton(onClick = { page = Page.Preferences }) {
+                            Icon(Icons.Rounded.VerifiedUser, ui("已启用后台守护"), tint = palette.secondary)
+                        }
                     }
-                }
-                if (page == Page.Overview) {
-                    IconButton(onClick = { vm.refreshStatus(checkOnly = true) }, enabled = !state.snapshot.busy) {
-                        Icon(Icons.Rounded.Refresh, ui("重新检测"))
+                    if (page == Page.Overview) {
+                        IconButton(onClick = { vm.refreshStatus(checkOnly = true) }, enabled = !state.snapshot.busy) {
+                            Icon(Icons.Rounded.Refresh, ui("重新检测"))
+                        }
                     }
-                }
-                TextButton(
-                    onClick = { language.select(!language.english) },
-                    contentPadding = PaddingValues(2.dp),
-                    modifier = Modifier.width(48.dp)
-                ) { Text(if (language.english) "中文" else "EN", fontWeight = FontWeight.Bold) }
-                IconButton(onClick = vm::cycleTheme) {
-                    val mode = state.config.themeMode
-                    val icon = when (mode) {
-                        ThemeMode.DARK -> Icons.Rounded.DarkMode
-                        ThemeMode.LIGHT -> Icons.Rounded.LightMode
-                        ThemeMode.SYSTEM -> Icons.Rounded.BrightnessAuto
+                    TextButton(
+                        onClick = { language.select(!language.english) },
+                        contentPadding = PaddingValues(2.dp),
+                        modifier = Modifier.width(48.dp)
+                    ) { Text(if (language.english) "中文" else "EN", fontWeight = FontWeight.Bold) }
+                    IconButton(onClick = vm::cycleTheme) {
+                        val mode = state.config.themeMode
+                        val icon = when (mode) {
+                            ThemeMode.DARK -> Icons.Rounded.DarkMode
+                            ThemeMode.LIGHT -> Icons.Rounded.LightMode
+                            ThemeMode.SYSTEM -> Icons.Rounded.BrightnessAuto
+                        }
+                        Icon(icon, ui("切换主题，当前为" + mode.label))
                     }
-                    Icon(icon, ui("切换主题，当前为" + mode.label))
                 }
             }
         },
         bottomBar = {
             Column(Modifier.imePadding()) {
                 if (edits != stored) {
-                    Surface(shadowElevation = 6.dp) {
+                    Surface(
+                        color = palette.surface,
+                        shadowElevation = 6.dp,
+                        border = BorderStroke(1.dp, palette.outlineVariant.copy(alpha = .7f))
+                    ) {
                         Row(
-                            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
+                            Modifier.fillMaxWidth()
+                                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
+                                .padding(horizontal = 12.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(ui("有未保存的更改"), Modifier.weight(1f), fontSize = 12.sp)
@@ -153,7 +186,12 @@ private fun CampusLinkApp(vm: CampusViewModel, state: CampusUiState, dark: Boole
                         }
                     }
                 }
-                NavigationBar(containerColor = palette.surface, tonalElevation = 0.dp) {
+                HorizontalDivider(color = palette.outlineVariant.copy(alpha = .55f))
+                NavigationBar(
+                    containerColor = palette.surface,
+                    tonalElevation = 0.dp,
+                    windowInsets = bottomSafeInsets
+                ) {
                     Page.entries.forEach { destination ->
                         NavigationBarItem(
                             selected = page == destination,
@@ -173,7 +211,7 @@ private fun CampusLinkApp(vm: CampusViewModel, state: CampusUiState, dark: Boole
     ) { insets ->
         key(page) {
             Column(
-                Modifier.padding(insets).fillMaxSize()
+                Modifier.padding(insets).consumeWindowInsets(insets).fillMaxSize()
                     .background(Brush.verticalGradient(listOf(palette.primary.copy(alpha = .055f), Color.Transparent)))
                     .verticalScroll(rememberScrollState()).padding(16.dp, 6.dp, 16.dp, 22.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
