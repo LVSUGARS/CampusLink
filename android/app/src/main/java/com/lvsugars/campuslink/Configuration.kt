@@ -193,7 +193,7 @@ internal fun Account(
         if (draft.allowedSsids.isNotEmpty()) {
             Text(
                 ui("已启用网络") + " · " + draft.allowedSsids.joinToString(" · "),
-                color = colors.onSurfaceVariant,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
                 fontSize = 12.sp,
                 lineHeight = 18.sp
             )
