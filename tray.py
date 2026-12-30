@@ -35,10 +35,11 @@ _TONE_RGB = {
 }
 
 _COLORKEY_RGB = (1, 2, 3)
+_TASKBAR_BRIDGE = "Windows.UI.Composition.DesktopWindowContentBridge"
 _SKIP_SIBLING_CLASSES = frozenset(
     {
         "TrayNotifyWnd",
-        "Windows.UI.Composition.DesktopWindowContentBridge",
+        _TASKBAR_BRIDGE,
         "Windows.UI.Input.InputSite.WindowClass",
         "Windows.UI.Core.CoreWindow",
         "CampusLinkTaskbarBand",
@@ -181,13 +182,15 @@ def _build_status_hicon(tone="ok", size=32):
     return hicon or None
 
 
-def _taskbar_visible(bar_rect, monitor, foreground=None):
-    """仅使用当前显示器上完整展开的水平任务栏。"""
+def _taskbar_visible(bar_rect, monitor, foreground=None, auto_hide=False):
+    """自动隐藏时保持子窗口随任务栏滑动，不等下次定时刷新才显示。"""
     bl, bt, br, bb = bar_rect
     ml, mt, mr, mb = monitor
     if br - bl < 300 or not 24 <= bb - bt < br - bl:
         return False
-    if bl < ml or bt < mt or br > mr or bb > mb:
+    if bl < ml or br > mr or bb <= mt or bt >= mb:
+        return False
+    if not auto_hide and (bt < mt or bb > mb):
         return False
     if foreground:
         l, t, r, b = foreground
@@ -226,7 +229,8 @@ def _find_taskbar_slot(width_ratio=3.15):
         display = win32api.MonitorFromWindow(bar, wc.MONITOR_DEFAULTTONULL)
         if not display:
             return None
-        monitor = win32api.GetMonitorInfo(display)["Monitor"]
+        info = win32api.GetMonitorInfo(display)
+        monitor = info["Monitor"]
         rect = gui.GetWindowRect(bar)
         fg = gui.GetForegroundWindow()
         foreground = None
@@ -235,7 +239,7 @@ def _find_taskbar_slot(width_ratio=3.15):
             style = gui.GetWindowLong(fg, wc.GWL_STYLE)
             if not (style & wc.WS_MAXIMIZE and style & wc.WS_CAPTION):
                 foreground = gui.GetWindowRect(fg)
-        if not _taskbar_visible(rect, monitor, foreground):
+        if not _taskbar_visible(rect, monitor, foreground, auto_hide=info["Work"] == monitor):
             return None
         tray = gui.FindWindowEx(bar, 0, "TrayNotifyWnd", None)
         if not tray or not gui.IsWindowVisible(tray):
@@ -257,6 +261,16 @@ def _find_taskbar_slot(width_ratio=3.15):
     except gui.error:
         # Explorer may recreate the taskbar during a display change.
         return None
+
+
+def _behind_taskbar_background(hwnd):
+    # Explorer 重新显示任务栏时，背景层可能盖在状态条上。
+    sibling = gui.GetWindow(hwnd, wc.GW_HWNDPREV)
+    while sibling:
+        if gui.GetClassName(sibling) == _TASKBAR_BRIDGE:
+            return True
+        sibling = gui.GetWindow(sibling, wc.GW_HWNDPREV)
+    return False
 
 
 class _TRACKMOUSEEVENT(ctypes.Structure):
@@ -541,10 +555,11 @@ class Tray:
         self._ensure_fonts(h)
         try:
             l, t, r, b = gui.GetWindowRect(self.widget_hwnd)
-            if (l, t) != gui.ClientToScreen(bar, (x, y)) or (r - l, b - t) != (w, h):
+            if (_behind_taskbar_background(self.widget_hwnd)
+                    or (l, t) != gui.ClientToScreen(bar, (x, y)) or (r - l, b - t) != (w, h)):
                 gui.SetWindowPos(
-                    self.widget_hwnd, 0, x, y, w, h,
-                    wc.SWP_NOACTIVATE | wc.SWP_NOZORDER | wc.SWP_SHOWWINDOW,
+                    self.widget_hwnd, wc.HWND_TOP, x, y, w, h,
+                    wc.SWP_NOACTIVATE | wc.SWP_SHOWWINDOW,
                 )
             elif not gui.IsWindowVisible(self.widget_hwnd):
                 gui.ShowWindow(self.widget_hwnd, wc.SW_SHOWNOACTIVATE)

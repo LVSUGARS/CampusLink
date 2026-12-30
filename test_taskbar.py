@@ -14,6 +14,10 @@ class TaskbarTests(unittest.TestCase):
 
     def test_auto_hide_and_fullscreen_on_same_monitor(self):
         self.assertFalse(tray._taskbar_visible((0, 1438, 2560, 1486), self.monitor))
+        for y in (1438, 1406, 1392, -46):
+            self.assertTrue(tray._taskbar_visible((0, y, 2560, y + 48), self.monitor, auto_hide=True))
+        self.assertFalse(tray._taskbar_visible((0, 1440, 2560, 1488), self.monitor, auto_hide=True))
+        self.assertFalse(tray._taskbar_visible(self.bar, self.monitor, self.monitor, auto_hide=True))
         self.assertFalse(tray._taskbar_visible((0, -20, 2560, 28), self.monitor))
         self.assertFalse(tray._taskbar_visible(self.bar, self.monitor, self.monitor))
         self.assertTrue(tray._taskbar_visible(self.bar, self.monitor, (-1920, 0, 0, 1080)))
@@ -36,6 +40,7 @@ class TaskbarTests(unittest.TestCase):
         widget.widget_hwnd, widget.taskbar_hwnd = 99, 11
         with patch.object(tray, "gui") as gui, patch.object(widget, "_ensure_fonts"), \
                 patch.object(tray, "_find_taskbar_slot", return_value=(11, 1600, 0, 140, 48)):
+            gui.GetWindow.return_value = 0
             gui.GetWindowRect.return_value = (1500, 1032, 1640, 1080)
             gui.ClientToScreen.return_value = (1600, 1032)
             widget._ensure_widget()
@@ -43,3 +48,18 @@ class TaskbarTests(unittest.TestCase):
             widget.dispatch(1, tray.wc.WM_DISPLAYCHANGE, 0, 0)
             gui.DestroyWindow.assert_called_once_with(99)
             self.assertIsNone(widget.widget_hwnd)
+
+    def test_background_covers_correctly_positioned_widget(self):
+        widget = tray.Tray(None, None, None, None)
+        widget.widget_hwnd, widget.taskbar_hwnd = 99, 11
+        with patch.object(tray, "gui") as gui, patch.object(widget, "_ensure_fonts"), \
+                patch.object(tray, "_find_taskbar_slot", return_value=(11, 1600, 0, 140, 48)):
+            gui.GetWindowRect.return_value = (1600, 1032, 1740, 1080)
+            gui.ClientToScreen.return_value = (1600, 1032)
+            gui.GetWindow.side_effect = [15, 16, 15, 0]
+            gui.GetClassName.side_effect = ["OtherWidget", tray._TASKBAR_BRIDGE, "OtherWidget"]
+            widget._ensure_widget()
+            widget._ensure_widget()
+            gui.SetWindowPos.assert_called_once_with(
+                99, tray.wc.HWND_TOP, 1600, 0, 140, 48, tray.wc.SWP_NOACTIVATE | tray.wc.SWP_SHOWWINDOW
+            )
