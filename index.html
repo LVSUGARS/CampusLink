@@ -677,7 +677,7 @@
               <button data-range="60" aria-pressed="true">60 秒</button>
               <button data-range="300" aria-pressed="false">5 分钟</button>
             </div>
-            <button id="pauseChartBtn" class="chipBtn" aria-pressed="false">暂停</button>
+            <button id="pauseChartBtn" class="chipBtn" aria-pressed="false">暂停波形</button>
           </div>
         </div>
         <div class="rates">
@@ -1686,7 +1686,7 @@
       $("pauseChartBtn").onclick = () => {
         chartPaused = !chartPaused;
         $("pauseChartBtn").setAttribute("aria-pressed", String(chartPaused));
-        label($("pauseChartBtn"), chartPaused ? "继续" : "暂停");
+        label($("pauseChartBtn"), chartPaused ? "继续" : "暂停波形");
         if (!chartPaused && data) renderChartSvg(Date.now(), data);
       };
       all("[data-channel]").forEach(card => card.onclick = () => {
