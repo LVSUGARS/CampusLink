@@ -181,11 +181,11 @@ class CampusNetworkEngine(private val context: Context) {
         }
     }
 
-    fun portalRequest(wifiNetwork: Network, path: String, port: Int = 80): String {
+    fun portalRequest(wifiNetwork: Network, path: String, port: Int = 80, host: String = CampusProtocol.PORTAL_HOST): String {
         val scheme = if (port == 443) "https" else "http"
-        val url = URL("$scheme://${CampusProtocol.PORTAL_HOST}:$port$path")
+        val url = URL("$scheme://$host:$port$path")
         val conn = openOnWifi(wifiNetwork, url)
-        conn.setRequestProperty("Referer", "$scheme://${CampusProtocol.PORTAL_HOST}/")
+        conn.setRequestProperty("Referer", "$scheme://$host/")
         conn.setRequestProperty("Cache-Control", "no-cache")
         conn.setRequestProperty("User-Agent", "CampusLink-Android/1.1")
         return try {
@@ -219,14 +219,14 @@ class CampusNetworkEngine(private val context: Context) {
         }
     }
 
-    fun queryPortalStatus(wifiNetwork: Network, port: Int = 80): JSONObject {
-        val raw = portalRequest(wifiNetwork, CampusProtocol.buildStatusPath(), port)
+    fun queryPortalStatus(wifiNetwork: Network, port: Int = 80, host: String = CampusProtocol.PORTAL_HOST): JSONObject {
+        val raw = portalRequest(wifiNetwork, CampusProtocol.buildStatusPath(), port, host)
         return CampusProtocol.parseJsonp(raw)
     }
 
-    fun checkPortalHttps(wifiNetwork: Network): Pair<JSONObject?, String> {
+    fun checkPortalHttps(wifiNetwork: Network, host: String = CampusProtocol.PORTAL_HOST): Pair<JSONObject?, String> {
         return try {
-            queryPortalStatus(wifiNetwork, 443) to "HTTPS 校验通过"
+            queryPortalStatus(wifiNetwork, 443, host) to "HTTPS 校验通过"
         } catch (_: SSLHandshakeException) {
             null to "HTTPS 证书校验失败"
         } catch (_: SSLPeerUnverifiedException) {
@@ -236,9 +236,9 @@ class CampusNetworkEngine(private val context: Context) {
         }
     }
 
-    fun verifyCampusSignature(wifiNetwork: Network, port: Int = 80): Boolean {
+    fun verifyCampusSignature(wifiNetwork: Network, port: Int = 80, host: String = CampusProtocol.PORTAL_HOST): Boolean {
         return try {
-            portalRequest(wifiNetwork, "/a41.js", port).contains(CampusProtocol.PORTAL_SIGNATURE)
+            portalRequest(wifiNetwork, "/a41.js", port, host).contains(CampusProtocol.PORTAL_SIGNATURE)
         } catch (_: Exception) {
             false
         }
@@ -246,7 +246,8 @@ class CampusNetworkEngine(private val context: Context) {
 
     fun performLogin(wifiNetwork: Network, statusJson: JSONObject, config: CampusConfig): Boolean {
         if (CampusProtocol.isPortalAuthenticated(statusJson)) return true
-        val (secureJson, tlsReason) = checkPortalHttps(wifiNetwork)
+        val host = config.effectivePortalHost
+        val (secureJson, tlsReason) = checkPortalHttps(wifiNetwork, host)
         val activeData = if (secureJson != null) {
             if (CampusProtocol.isPortalAuthenticated(secureJson)) return true
             secureJson
@@ -259,7 +260,7 @@ class CampusNetworkEngine(private val context: Context) {
         val pagePort = if (secureJson != null) 443 else 80
         var (ip, mac) = CampusProtocol.extractIpAndMac(activeData, null)
         if (!CampusProtocol.isValidPrivateIpv4(ip)) {
-            val html = portalRequest(wifiNetwork, "/", pagePort)
+            val html = portalRequest(wifiNetwork, "/", pagePort, host)
             val fallback = CampusProtocol.extractIpAndMac(activeData, html)
             ip = fallback.first
             mac = fallback.second
@@ -267,7 +268,7 @@ class CampusNetworkEngine(private val context: Context) {
         if (!CampusProtocol.isValidPrivateIpv4(ip)) {
             throw IOException("缺少校内私网地址")
         }
-        if (!verifyCampusSignature(wifiNetwork, pagePort)) {
+        if (config.campusId == "njts-pukou" && !verifyCampusSignature(wifiNetwork, pagePort, host)) {
             throw IOException("未识别南京铁道职业技术学院认证页")
         }
         val loginPort = if (secureJson != null) 443 else 801
@@ -278,7 +279,7 @@ class CampusNetworkEngine(private val context: Context) {
             ip = ip,
             mac = mac
         )
-        val raw = portalRequest(wifiNetwork, loginPath, loginPort)
+        val raw = portalRequest(wifiNetwork, loginPath, loginPort, host)
         val res = CampusProtocol.parseJsonp(raw)
         val okFlag = res.opt("result")?.toString()?.lowercase(Locale.ROOT)
         if (okFlag != "1" && okFlag != "ok") {

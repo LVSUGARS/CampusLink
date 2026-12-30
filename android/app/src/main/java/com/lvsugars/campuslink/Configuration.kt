@@ -50,8 +50,57 @@ internal fun Account(
     var consent by remember { mutableStateOf(false) }
     var clear by remember { mutableStateOf(false) }
     Sheet("校园账号") {
-        Note("选择绑定的运营商。仅连接 Wi-Fi 时，学号和密码均留空。")
         val colors = MaterialTheme.colorScheme
+        Note("选择校区档案与绑定的运营商。仅连接 Wi-Fi 时，学号和密码均留空。")
+        val campusOptions = listOf(
+            "njts-pukou" to "浦口校区",
+            "njts-general" to "多校区通用",
+            "custom-drcom" to "自定义网关"
+        )
+        Surface(
+            Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(13.dp),
+            color = colors.background,
+            border = BorderStroke(1.dp, colors.outlineVariant)
+        ) {
+            Row(Modifier.padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                campusOptions.forEach { (id, label) ->
+                    val selected = draft.campusId == id
+                    val pillShape = RoundedCornerShape(9.dp)
+                    Box(
+                        Modifier.weight(1f).heightIn(min = 38.dp).clip(pillShape)
+                            .background(if (selected) colors.surface else colors.background)
+                            .then(if (selected) Modifier.border(1.dp, colors.primary.copy(alpha = .35f), pillShape) else Modifier)
+                            .selectable(
+                                selected = selected,
+                                role = Role.RadioButton,
+                                onClick = { update(draft.copy(campusId = id)) }
+                            )
+                            .padding(horizontal = 4.dp, vertical = 6.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            ui(label),
+                            color = if (selected) colors.primary else colors.onSurfaceVariant,
+                            fontSize = 12.sp,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
+        if (draft.campusId != "njts-pukou") {
+            OutlinedTextField(
+                draft.portalHost,
+                { update(draft.copy(portalHost = it)) },
+                Modifier.fillMaxWidth(),
+                label = { Text(ui("认证网关地址")) },
+                supportingText = { Text(ui("仅支持私网 IP 或 .edu.cn 校内域名")) },
+                singleLine = true
+            )
+        }
         Surface(
             Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(13.dp),
@@ -123,8 +172,32 @@ internal fun Account(
         Preference("教学区 NTY", "允许在学校 Wi-Fi 上认证", draft.allowNty) { update(draft.copy(allowNty = it)) }
         OutlinedTextField(
             draft.dormWifi, { update(draft.copy(dormWifi = it)) }, Modifier.fillMaxWidth(),
-            label = { Text(ui("宿舍 Wi-Fi 名称（选填）")) }, singleLine = true
+            label = { Text(ui("宿舍 / 自定义 Wi-Fi（支持多个）")) },
+            supportingText = { Text(ui("可用逗号或顿号填入多个，切换时自动重连认证")) },
+            maxLines = 2
         )
+        val currentSsid = state.snapshot.wifi.ssid
+        if (state.snapshot.wifi.connected && currentSsid.isNotBlank() && currentSsid !in draft.allowedSsids) {
+            OutlinedButton(
+                onClick = {
+                    if (currentSsid == "NTY") {
+                        update(draft.copy(allowNty = true))
+                    } else {
+                        val merged = (draft.dormList + currentSsid).distinct().joinToString("、")
+                        update(draft.copy(dormWifi = merged))
+                    }
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text(ui("添加当前 Wi-Fi") + " · $currentSsid") }
+        }
+        if (draft.allowedSsids.isNotEmpty()) {
+            Text(
+                ui("已启用网络") + " · " + draft.allowedSsids.joinToString(" · "),
+                color = colors.onSurfaceVariant,
+                fontSize = 12.sp,
+                lineHeight = 18.sp
+            )
+        }
         Preference("免定位识别", "无法读取 Wi-Fi 名称时，通过校内网关特征识别校园网。", draft.allowPortalFingerprint) {
             update(draft.copy(allowPortalFingerprint = it))
         }

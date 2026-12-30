@@ -17,6 +17,8 @@ data class CampusConfig(
     val user: String = "",
     val password: String = "",
     val carrier: Carrier = Carrier.UNICOM,
+    val campusId: String = "njts-pukou",
+    val portalHost: String = CampusProtocol.PORTAL_HOST,
     val allowNty: Boolean = true,
     val dormWifi: String = "",
     val allowPortalFingerprint: Boolean = true,
@@ -26,12 +28,32 @@ data class CampusConfig(
     val notifyOnFailure: Boolean = true,
     val themeMode: ThemeMode = ThemeMode.SYSTEM
 ) {
+    val dormList: List<String>
+        get() = parseWifiList(dormWifi).filterNot { it == "NTY" }
+
     val allowedSsids: List<String>
         get() = buildList {
             if (allowNty) add("NTY")
-            val dorm = dormWifi.trim()
-            if (dorm.isNotEmpty() && dorm != "NTY") add(dorm)
+            dormList.forEach { if (it !in this && size < 12) add(it) }
         }
+
+    val effectivePortalHost: String
+        get() {
+            if (campusId == "njts-pukou") return CampusProtocol.PORTAL_HOST
+            val cleaned = portalHost.trim()
+            if (cleaned.isEmpty() || cleaned.any { it in "/:\\?#@ \t\r\n" }) return CampusProtocol.PORTAL_HOST
+            return if (CampusProtocol.isValidPrivateIpv4(cleaned) || cleaned.endsWith(".edu.cn", true) || cleaned.endsWith(".local", true)) {
+                cleaned
+            } else {
+                CampusProtocol.PORTAL_HOST
+            }
+        }
+
+    companion object {
+        private val WIFI_SPLIT = Regex("[,，、;\\n\\r]+")
+        fun parseWifiList(raw: String): List<String> =
+            raw.split(WIFI_SPLIT).map { it.trim() }.filter { it.isNotEmpty() && it.length <= 32 }.distinct().take(12)
+    }
 }
 
 data class OutageRecord(
@@ -57,6 +79,8 @@ class SecureStore(context: Context) {
                 user = json.optString("user", ""),
                 password = json.optString("password", ""),
                 carrier = Carrier.fromId(json.optString("carrier", Carrier.UNICOM.id)),
+                campusId = json.optString("campusId", "njts-pukou"),
+                portalHost = json.optString("portalHost", CampusProtocol.PORTAL_HOST),
                 allowNty = json.optBoolean("allowNty", true),
                 dormWifi = json.optString("dormWifi", ""),
                 allowPortalFingerprint = json.optBoolean("allowPortalFingerprint", true),
@@ -76,6 +100,8 @@ class SecureStore(context: Context) {
             put("user", config.user)
             put("password", config.password)
             put("carrier", config.carrier.id)
+            put("campusId", config.campusId)
+            put("portalHost", config.portalHost)
             put("allowNty", config.allowNty)
             put("dormWifi", config.dormWifi)
             put("allowPortalFingerprint", config.allowPortalFingerprint)

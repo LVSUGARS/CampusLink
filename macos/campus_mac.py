@@ -19,8 +19,16 @@ from urllib.parse import quote, unquote, urlencode
 
 import psutil
 
+try:
+    import campus_profiles
+except ImportError:
+    import sys
+    from pathlib import Path
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+    import campus_profiles
+
 PORTAL = "192.168.138.198"
-CARRIERS = {"联通": "@unicom", "移动": "@cmcc", "校园网": ""}
+CARRIERS = {"联通": "@unicom", "移动": "@cmcc", "电信": "@telecom", "校园网": ""}
 PROBES = (
     ("msft", "微软探测", "http://www.msftconnecttest.com/connecttest.txt", 200, b"Microsoft Connect Test"),
     ("miui", "备用探测 1", "http://connect.rom.miui.com/generate_204", 204, b""),
@@ -156,18 +164,19 @@ def _bind_interface(sock, alias):
         pass
 
 
-def request(alias, path, port=80):
+def request(alias, path, port=80, host=None):
     """仅对访问校内认证网关的 socket 绑定物理 Wi-Fi 接口（IP_BOUND_IF），兼容 VPN。"""
-    conn = http.client.HTTPConnection(PORTAL, port, timeout=6)
+    target = host or PORTAL
+    conn = http.client.HTTPConnection(target, port, timeout=6)
     with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
         sock.settimeout(6)
         _bind_interface(sock, alias)
-        sock.connect((PORTAL, port))
+        sock.connect((target, port))
         secure = port == 443
-        conn.sock = ssl.create_default_context().wrap_socket(sock, server_hostname=PORTAL) if secure else sock
+        conn.sock = ssl.create_default_context().wrap_socket(sock, server_hostname=target) if secure else sock
         try:
             scheme = "https" if secure else "http"
-            conn.request("GET", path, headers={"Referer": f"{scheme}://{PORTAL}/", "Cache-Control": "no-cache"})
+            conn.request("GET", path, headers={"Referer": f"{scheme}://{target}/", "Cache-Control": "no-cache"})
             with conn.getresponse() as response:
                 if response.status != 200:
                     raise OSError("认证服务不可用")
@@ -182,17 +191,23 @@ def request(alias, path, port=80):
             conn.close()
 
 
-def jsonp(alias, path, port=80, **params):
+def _request_with_host(alias, path, port, host=None):
+    if host and host != PORTAL:
+        return request(alias, path, port, host=host)
+    return request(alias, path, port)
+
+
+def jsonp(alias, path, port=80, host=None, **params):
     query = urlencode(dict(callback="dr1003", **params, v=secrets.randbelow(10000) + 500), quote_via=quote)
-    raw = request(alias, path + ("&" if "?" in path else "?") + query, port)
+    raw = _request_with_host(alias, path + ("&" if "?" in path else "?") + query, port, host)
     m = re.fullmatch(r"\s*dr1003\((\{.*\})\);?\s*", raw, re.S)
     if not m:
         raise ValueError("认证响应异常")
     return json.loads(m[1])
 
 
-def status(alias, port=80):
-    data = jsonp(alias, "/drcom/chkstatus", port)
+def status(alias, port=80, host=None):
+    data = jsonp(alias, "/drcom/chkstatus", port, host=host)
     if not isinstance(data, dict) or str(data.get("result")) not in ("1", "0"):
         raise ValueError("认证状态未知")
     return data
@@ -218,9 +233,9 @@ def rejection(result):
     return "学校拒绝登录，未提供可识别的原因，请用学校网页核对"
 
 
-def secure_status(alias):
+def secure_status(alias, host=None):
     try:
-        return status(alias, 443), "HTTPS 校验通过"
+        return (status(alias, 443, host=host) if host and host != PORTAL else status(alias, 443)), "HTTPS 校验通过"
     except ssl.SSLCertVerificationError:
         return None, "HTTPS 证书校验失败"
     except (ValueError, OSError, http.client.HTTPException, EOFError):
@@ -234,9 +249,12 @@ def is_trusted_network(ssid, alias, config):
         return True
     # macOS 14+ 未授定位导致 SSID 为 redacted 时，仅在验证 /a41.js 含 nanjingtiedao 特征后放行
     if ssid == "WLAN（未授定位）":
+        profile = campus_profiles.resolve_profile(config)
+        custom_host = profile["portal_host"] if profile["portal_host"] != PORTAL else None
         try:
-            script = request(alias, "/a41.js", 80)
-            return "nanjingtiedao" in script
+            script = _request_with_host(alias, profile.get("verify_script") or "/a41.js", 80, custom_host)
+            token = profile.get("verify_token") or "nanjingtiedao"
+            return token in script
         except (OSError, ValueError, http.client.HTTPException, EOFError):
             return False
     return False
@@ -245,41 +263,53 @@ def is_trusted_network(ssid, alias, config):
 def login(ssid, alias, data, config):
     if str(data.get("result")) != "0" or not is_trusted_network(ssid, alias, config):
         return False
-    secure, reason = secure_status(alias)
+    profile = campus_profiles.resolve_profile(config)
+    custom_host = profile["portal_host"] if profile["portal_host"] != PORTAL else None
+    secure, reason = secure_status(alias, host=custom_host) if custom_host else secure_status(alias)
     if secure is not None:
         if str(secure["result"]) == "1":
             return True
         data = secure
     elif not config.get("allow_http"):
         raise LoginError(reason + "，未发送密码。请查看「账号与网络」")
-    page_port = 443 if secure is not None else 80
+    page_port = profile.get("https_port", 443) if secure is not None else profile.get("http_port", 80)
     ip = data.get("v46ip") or data.get("ss5") or data.get("v4ip")
     mac = data.get("ss4") or data.get("olmac")
     if not ip or ip == "0.0.0.0":
-        html = request(alias, "/", page_port)
+        html = _request_with_host(alias, "/", page_port, custom_host)
         match = re.search(r"""\b(?:v46ip|ss5|v4ip)\s*=\s*['"]([\d.]+)['"]""", html)
         ip = match[1] if match else ""
         match = re.search(r"""\b(?:ss4|olmac)\s*=\s*['"]([a-fA-F\d:-]+)['"]""", html)
         mac = match[1] if match else mac
     if not ip or not ipaddress.IPv4Address(ip).is_private or ip == "0.0.0.0":
         raise ValueError("缺少校内地址")
-    script = request(alias, "/a41.js", page_port)
-    if "nanjingtiedao" not in script:
-        raise ValueError("未识别认证页")
-    carrier_page = any(
-        ipaddress.IPv4Address(a) <= ipaddress.IPv4Address(ip) <= ipaddress.IPv4Address(b)
-        for a, b in (("172.20.0.1", "172.21.63.254"), ("172.21.64.0", "172.21.95.253"), ("172.22.0.1", "172.22.11.254"))
-    )
-    suffix = CARRIERS[config["carrier"]] if carrier_page else ""
-    if carrier_page and not suffix:
-        raise LoginError("宿舍网络需要选择联通或移动")
+    verify_script = profile.get("verify_script") or ""
+    verify_token = profile.get("verify_token") or ""
+    if verify_script and verify_token:
+        script = _request_with_host(alias, verify_script, page_port, custom_host)
+        if verify_token not in script:
+            raise ValueError("未识别认证页")
+    ranges = profile.get("carrier_ip_ranges") or []
+    carriers_map = {**CARRIERS, **(profile.get("carriers") or {})}
+    if ranges:
+        carrier_page = any(
+            ipaddress.IPv4Address(a) <= ipaddress.IPv4Address(ip) <= ipaddress.IPv4Address(b)
+            for a, b in ranges
+        )
+        suffix = carriers_map.get(config["carrier"], "") if carrier_page else ""
+        if carrier_page and not suffix:
+            raise LoginError("宿舍网络需要选择联通或移动")
+    else:
+        suffix = profile.get("custom_suffix") or carriers_map.get(config["carrier"], "")
     if wifi()[:2] != (ssid, alias):
         raise OSError("无线网络已切换")
     mac = re.sub("[:-]", "", mac or "000000000000")
+    login_port = profile.get("https_port", 443) if secure is not None else profile.get("login_port", 801)
     result = jsonp(
         alias,
         "/eportal/?c=Portal&a=login",
-        443 if secure is not None else 801,
+        login_port,
+        host=custom_host,
         login_method=1,
         user_account=config["user"] + suffix,
         user_password=config["password"],

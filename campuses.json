@@ -1,0 +1,71 @@
+{
+  "default": "njts-pukou",
+  "profiles": [
+    {
+      "id": "njts-pukou",
+      "name": "南京铁道职院 · 浦口校区",
+      "short_name": "浦口校区",
+      "description": "默认适配浦口校区教学区 NTY 与宿舍运营商网段，校验校内认证页特征。",
+      "portal_host": "192.168.138.198",
+      "http_port": 80,
+      "https_port": 443,
+      "login_port": 801,
+      "default_ssid": "NTY",
+      "verify_script": "/a41.js",
+      "verify_token": "nanjingtiedao",
+      "allow_custom_portal": false,
+      "carriers": {
+        "联通": "@unicom",
+        "移动": "@cmcc",
+        "校园网": ""
+      },
+      "carrier_ip_ranges": [
+        ["172.20.0.1", "172.21.63.254"],
+        ["172.21.64.0", "172.21.95.253"],
+        ["172.22.0.1", "172.22.11.254"]
+      ]
+    },
+    {
+      "id": "njts-general",
+      "name": "多校区通用 · Dr.COM 标准",
+      "short_name": "多校区通用",
+      "description": "适配其他分校区或同款 Dr.COM 网关，可自定义认证网关地址，不限浦口网段。",
+      "portal_host": "192.168.138.198",
+      "http_port": 80,
+      "https_port": 443,
+      "login_port": 801,
+      "default_ssid": "NTY",
+      "verify_script": "",
+      "verify_token": "",
+      "allow_custom_portal": true,
+      "carriers": {
+        "联通": "@unicom",
+        "移动": "@cmcc",
+        "电信": "@telecom",
+        "校园网": ""
+      },
+      "carrier_ip_ranges": []
+    },
+    {
+      "id": "custom-drcom",
+      "name": "自定义高校 · Dr.COM 网关",
+      "short_name": "自定义网关",
+      "description": "面向其他高校或自定义校内网关，支持填写私网认证 IP/校内域名与运营商后缀。",
+      "portal_host": "192.168.138.198",
+      "http_port": 80,
+      "https_port": 443,
+      "login_port": 801,
+      "default_ssid": "",
+      "verify_script": "",
+      "verify_token": "",
+      "allow_custom_portal": true,
+      "carriers": {
+        "联通": "@unicom",
+        "移动": "@cmcc",
+        "电信": "@telecom",
+        "校园网": ""
+      },
+      "carrier_ip_ranges": []
+    }
+  ]
+}

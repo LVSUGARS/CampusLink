@@ -44,6 +44,8 @@ def main():
         "--add-data",
         f"{ROOT / 'index.html'}:.",
         "--add-data",
+        f"{ROOT / 'campuses.json'}:.",
+        "--add-data",
         f"{ROOT / 'locales'}:locales",
         "--hidden-import",
         "rumps",

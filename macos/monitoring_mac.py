@@ -38,6 +38,7 @@ def sample(state, stop_event=None):
             icmp_error = False
             samples = []
         received = [x for x in samples if x is not None]
+        deltas = [abs(received[i] - received[i - 1]) for i in range(1, len(received))]
         limited = bool(
             state.get("internet") == "可访问"
             and (icmp_error or (len(samples) >= 2 and not received))
@@ -45,6 +46,7 @@ def sample(state, stop_event=None):
         state["quality"] = dict(
             count=len(samples),
             latency=round(sum(received) / len(received)) if received else None,
+            jitter=round(sum(deltas) / len(deltas)) if deltas else (0 if len(received) == 1 else None),
             loss=round(100 * (1 - len(received) / len(samples)), 1) if samples else None,
             limited=limited,
         )

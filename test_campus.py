@@ -520,5 +520,94 @@ class V11StabilityTests(unittest.TestCase):
         self.assertEqual(calls, 2)
 
 
-if __name__ == "__main__":
-    unittest.main()
+class ProMultiCampusAndWifiTests(unittest.TestCase):
+    def test_parse_multiple_dorm_wifis_and_deduplicate(self):
+        import campus_profiles
+
+        names = campus_profiles.parse_wifi_names(
+            raw_dorms=["Dorm-5G", "Dorm-2.4G"],
+            include_default=True,
+            default_ssid="NTY",
+            legacy_dorm="Dorm-5G、Lab-WiFi, Dorm-3F",
+        )
+        self.assertEqual(names, ["NTY", "Dorm-5G", "Dorm-2.4G", "Lab-WiFi", "Dorm-3F"])
+
+    def test_reconnect_prefers_strongest_visible_trusted_wifi(self):
+        scan_out = """
+SSID 1 : Dorm-2.4G
+    BSSID 1 : aa:bb:cc:dd:ee:01
+        Signal : 42%
+SSID 2 : Dorm-5G
+    BSSID 1 : aa:bb:cc:dd:ee:02
+        Signal : 91%
+SSID 3 : Stranger-WiFi
+    BSSID 1 : aa:bb:cc:dd:ee:03
+        Signal : 99%
+"""
+        calls = []
+
+        def fake_wlan(*args):
+            calls.append(args)
+            if args[:2] == ("show", "networks"):
+                return scan_out
+            return ""
+
+        with patch.object(campus, "wlan", side_effect=fake_wlan), \
+                patch.object(campus, "wifi", side_effect=[("", "WLAN", ""), ("Dorm-5G", "WLAN", "91%")]), \
+                patch("campus.time.sleep"):
+            self.assertTrue(campus.reconnect(["Dorm-2.4G", "Dorm-5G"]))
+        connect_calls = [c for c in calls if c and c[0] == "connect"]
+        self.assertEqual(connect_calls[0], ("connect", "name=Dorm-5G"))
+
+    def test_multi_campus_portal_validation_blocks_public_ssrf(self):
+        import campus_profiles
+
+        self.assertEqual(campus_profiles.validate_portal_host("10.0.0.55"), "10.0.0.55")
+        self.assertEqual(campus_profiles.validate_portal_host("portal.njts.edu.cn"), "portal.njts.edu.cn")
+        with self.assertRaises(ValueError):
+            campus_profiles.validate_portal_host("8.8.8.8")
+        with self.assertRaises(ValueError):
+            campus_profiles.validate_portal_host("evil.example.com")
+        with self.assertRaises(ValueError):
+            campus_profiles.validate_portal_host("http://192.168.138.198/test")
+
+    def test_custom_campus_profile_login_uses_custom_host_and_suffix(self):
+        cfg = {
+            "user": "2024888",
+            "password": "pw",
+            "carrier": "电信",
+            "names": ["Campus-B"],
+            "campus_id": "custom-drcom",
+            "portal_host": "10.10.0.1",
+            "custom_suffix": "@ctcc",
+            "allow_http": True,
+        }
+        with patch.object(campus, "secure_status", return_value=(None, "HTTPS 不可用")), \
+                patch.object(campus, "wifi", return_value=("Campus-B", "WLAN", "85%")), \
+                patch.object(campus, "request", return_value='dr1003({"result":1})') as req:
+            self.assertTrue(campus.login("Campus-B", "WLAN", {"result": 0, "v46ip": "10.10.1.9"}, cfg))
+            self.assertEqual(req.call_args.kwargs.get("host"), "10.10.0.1")
+            self.assertIn("2024888%40ctcc", req.call_args.args[1])
+
+    def test_export_report_sanitizes_credentials(self):
+        old_cfg = dict(app.config)
+        try:
+            app.config.clear()
+            app.config.update(
+                user="2024001234",
+                password="SUPER_SECRET_PASSWORD",
+                carrier="联通",
+                names=["NTY", "Dorm-5G", "Dorm-2.4G"],
+                campus_id="njts-pukou",
+                allow_http=False,
+            )
+            with patch.object(app, "startup_registered", return_value=True):
+                report = app.export_report()
+            raw = json.dumps(report, ensure_ascii=False)
+            self.assertNotIn("SUPER_SECRET_PASSWORD", raw)
+            self.assertNotIn("2024001234", raw)
+            self.assertEqual(report["account"]["masked_id"], "202****34")
+            self.assertEqual(report["account"]["trusted_count"], 3)
+        finally:
+            app.config.clear()
+            app.config.update(old_cfg)

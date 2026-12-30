@@ -543,9 +543,14 @@ private fun Event(entry: EventEntry) {
 private fun History(state: CampusUiState) {
     var outages by rememberSaveable { mutableStateOf(false) }
     val format = remember { SimpleDateFormat("MM-dd HH:mm", Locale.CHINA) }
-    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    val context = LocalContext.current
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
         FilterChip(!outages, { outages = false }, { Text(ui("运行日志")) })
         FilterChip(outages, { outages = true }, { Text(ui("掉线记录")) })
+        Spacer(Modifier.weight(1f))
+        OutlinedButton(onClick = { shareSanitizedReport(context, state) }) {
+            Text(ui("导出脱敏日志"), fontSize = 12.sp)
+        }
     }
     Sheet(if (outages) "近 30 天" else "本次运行") {
         if (outages) {
@@ -557,6 +562,29 @@ private fun History(state: CampusUiState) {
             if (state.events.isEmpty()) Note("暂无运行记录")
             state.events.forEach { Event(it) }
         }
+    }
+}
+
+private fun shareSanitizedReport(context: Context, state: CampusUiState) {
+    val snap = state.snapshot
+    val report = buildString {
+        appendLine("# CampusLink Android Diagnostic Report")
+        appendLine("- Version: v${BuildConfig.VERSION_NAME}")
+        appendLine("- Campus Profile: ${state.config.campusId} (${state.config.effectivePortalHost})")
+        appendLine("- Wi-Fi: ${if (snap.wifi.connected) "${snap.wifi.ssid.ifBlank { "hidden" }} (${snap.wifi.signalPercent}%)" else "Disconnected"}")
+        appendLine("- Status: Portal=${snap.portalStatus}, Internet=${snap.internetStatus}, Route=${snap.route.detail}")
+        appendLine("- Latency: ${snap.latencyMs ?: "-"} ms, DNS: ${snap.dnsMs ?: "-"} ms")
+        appendLine()
+        appendLine("## Events (${state.events.size})")
+        state.events.take(40).forEach { appendLine("- [${it.time}] ${it.text}") }
+    }
+    val intent = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_SUBJECT, "CampusLink Diagnostic Report")
+        putExtra(Intent.EXTRA_TEXT, report)
+    }
+    runCatching {
+        context.startActivity(Intent.createChooser(intent, "Export Report").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 }
 

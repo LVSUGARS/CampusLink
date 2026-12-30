@@ -260,12 +260,41 @@
 
     /* Traffic and activity */
     .traffic .segments { padding:3px; gap:2px; border-radius:10px }
-    .traffic .segments button { font-size:12px; padding:4px 12px; border-radius:8px }
-    .rates { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin:16px 0 10px }
-    .rates>div { display:grid; grid-template-columns:auto auto 1fr; align-items:center; gap:2px 6px }
+    .traffic .segments button { font-size:12px; padding:4px 10px; border-radius:8px }
+    .trafficTools { display:flex; align-items:center; gap:8px; flex-wrap:wrap }
+    .chipBtn { font-size:12px; padding:5px 11px; border-radius:9px; border:1px solid var(--line); background:var(--canvas); color:var(--soft) }
+    .chipBtn:hover { border-color:var(--accent); color:var(--accent); background:var(--tint) }
+    .chipBtn[aria-pressed=true] { border-color:var(--warn); color:var(--warn); background:color-mix(in srgb,var(--warn) 11%,var(--paper)) }
+    .rates { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin:14px 0 8px }
+    .rates>div { display:grid; grid-template-columns:auto auto 1fr; align-items:center; gap:2px 6px; padding:9px 11px; border-radius:12px; background:color-mix(in srgb,var(--canvas) 68%,var(--paper)); border:1px solid color-mix(in srgb,var(--line) 80%,transparent); cursor:pointer; transition:opacity .16s, border-color .16s }
+    .rates>div:hover { border-color:color-mix(in srgb,var(--accent) 42%,var(--line)) }
+    .rates>div.is-muted { opacity:.42 }
     .rates .rateHead { grid-column:1/-1; display:flex; align-items:center; gap:6px; color:var(--soft); font-size:13px }
     .rates .ratePeak { margin-left:auto; font-size:11px; color:var(--hint); font-family:Consolas,"SFMono-Regular",monospace; padding:2px 7px; border-radius:999px; background:color-mix(in srgb,var(--line) 42%,transparent) }
     .rates .ratePeak:empty { display:none }
+    .rates .rateMeta { grid-column:1/-1; font-size:11px; color:var(--hint); font-family:Consolas,"SFMono-Regular",monospace; margin-top:2px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis }
+    .rates .rateMeta:empty { display:none }
+    .logToolbar { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-top:14px; padding-top:14px; border-top:1px solid var(--line) }
+    .logFilters { display:flex; align-items:center; gap:8px; flex-wrap:wrap; flex:1 1 260px }
+    .logSearch { min-width:170px; flex:1 1 170px; max-width:260px; border-radius:10px; border:1px solid var(--line); padding:7px 12px; background:var(--canvas); font-size:13px }
+    .logSearch:focus { outline:0; border-color:var(--accent); box-shadow:0 0 0 3px var(--tint); background:var(--paper) }
+    .logListScroll { max-height:460px; overflow:auto; margin-top:6px; padding-right:4px }
+    .logBadge { font-size:11px; font-weight:650; padding:2px 8px; border-radius:999px; flex:none; background:color-mix(in srgb,var(--hint) 14%,transparent); color:var(--soft) }
+    .logBadge.is-alert { background:color-mix(in srgb,var(--bad) 14%,transparent); color:var(--bad) }
+    .logBadge.is-auth { background:color-mix(in srgb,var(--accent) 14%,transparent); color:var(--accent) }
+    .logBadge.is-ok { background:color-mix(in srgb,var(--ok) 14%,transparent); color:var(--ok) }
+    .wifiAddRow { display:flex; gap:8px; align-items:stretch; margin-top:7px }
+    .wifiAddRow input { flex:1; min-width:0; margin-top:0!important }
+    .wifiAddRow button { flex:none; padding:0 14px; font-size:13px }
+    .wifiChips { display:flex; flex-wrap:wrap; gap:8px; margin-top:12px }
+    .wifiChips:empty { display:none }
+    .wifiChip { display:inline-flex; align-items:center; gap:6px; padding:5px 10px 5px 12px; border-radius:999px; font-size:13px; font-weight:600; background:color-mix(in srgb,var(--accent) 10%,var(--paper)); border:1px solid color-mix(in srgb,var(--accent) 30%,var(--line)); color:var(--text) }
+    .wifiChip button { width:18px; height:18px; border-radius:50%; font-size:13px; line-height:1; color:var(--hint) }
+    .wifiChip button:hover { background:color-mix(in srgb,var(--bad) 18%,transparent); color:var(--bad) }
+    .campusBox { margin-bottom:18px; padding:14px 16px; border-radius:13px; background:color-mix(in srgb,var(--canvas) 75%,var(--paper)); border:1px solid var(--line) }
+    .campusBox .between { gap:10px }
+    #campusGroup { width:fit-content; max-width:100% }
+    #customCampusFields { margin-top:14px; padding-top:14px; border-top:1px dashed var(--line) }
     .rates svg { width:20px; color:var(--down); stroke-width:2.6; background:var(--tint); border-radius:7px; padding:3px }
     .rates>div+div svg { color:var(--ok); background:color-mix(in srgb,var(--up) 14%,transparent) }
     .rates b,.stats b { font-size:28px; font-weight:650; letter-spacing:-.7px; line-height:1.25 }
@@ -640,13 +669,20 @@
         </div>
       </article>
       <article class="traffic">
-        <div class="between"><h2>实时流量</h2><div class="segments" role="group" aria-label="流量时间范围">
-          <button data-range="20" aria-pressed="false">20 秒</button>
-          <button data-range="60" aria-pressed="true">60 秒</button>
-        </div></div>
+        <div class="between">
+          <h2>实时流量</h2>
+          <div class="trafficTools">
+            <div class="segments" role="group" aria-label="流量时间范围">
+              <button data-range="20" aria-pressed="false">20 秒</button>
+              <button data-range="60" aria-pressed="true">60 秒</button>
+              <button data-range="300" aria-pressed="false">5 分钟</button>
+            </div>
+            <button id="pauseChartBtn" class="chipBtn" aria-pressed="false">暂停</button>
+          </div>
+        </div>
         <div class="rates">
-          <div><span class="rateHead"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v17m-7-7 7 7 7-7"/></svg>下载<span class="ratePeak" id="mDownPeak"></span></span><b id="mDown">—</b> <small id="mDownUnit"></small></div>
-          <div><span class="rateHead"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21V4m-7 7 7-7 7 7"/></svg>上传<span class="ratePeak" id="mUpPeak"></span></span><b id="mUp">—</b> <small id="mUpUnit"></small></div>
+          <div data-channel="down" title="点击切换下载曲线显示"><span class="rateHead"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v17m-7-7 7 7 7-7"/></svg>下载<span class="ratePeak" id="mDownPeak"></span></span><b id="mDown">—</b> <small id="mDownUnit"></small><span class="rateMeta" id="mDownMeta"></span></div>
+          <div data-channel="up" title="点击切换上传曲线显示"><span class="rateHead"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21V4m-7 7 7-7 7 7"/></svg>上传<span class="ratePeak" id="mUpPeak"></span></span><b id="mUp">—</b> <small id="mUpUnit"></small><span class="rateMeta" id="mUpMeta"></span></div>
         </div>
         <div id="chartBox" tabindex="0" role="group" aria-label="网速采样，按左右方向键浏览，Esc 退出查看">
           <svg id="speedChart" role="img" aria-label="上传与下载速率曲线"></svg>
@@ -654,7 +690,7 @@
         </div>
         <div class="scale"><span>60 秒前</span><span>45 秒</span><span>30 秒</span><span>15 秒</span><span>现在</span></div>
         <div class="quality">
-          <span>平均延迟 <b id="latency">—</b></span><span>丢包率 <b id="loss">—</b></span><button class="link" id="moreTraffic">采样详情 <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></button>
+          <span>平均延迟 <b id="latency">—</b></span><span>抖动 <b id="jitter">—</b></span><span>丢包率 <b id="loss">—</b></span><button class="link" id="moreTraffic">采样详情 <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></button>
         </div>
       </article>
       <article class="recent">
@@ -675,9 +711,23 @@
       <article>
         <div class="between">
           <div class="segments"><button data-log="events" aria-pressed="true">运行日志</button><button data-log="outages" aria-pressed="false">掉线记录</button></div>
-          <small id="logRange">本次运行 · 最近 20 条</small>
+          <div class="actions">
+            <button id="copyLogBtn" class="secondary">复制脱敏日志</button>
+            <button id="exportReportBtn" class="secondary">导出诊断报告</button>
+          </div>
         </div>
-        <div id="eventList"></div><div id="outageList" hidden></div>
+        <div class="logToolbar" id="logToolbar">
+          <div class="logFilters">
+            <div class="segments" id="logFilterGroup">
+              <button data-level="all" aria-pressed="true">全部</button>
+              <button data-level="alert" aria-pressed="false">仅异常</button>
+              <button data-level="auth" aria-pressed="false">仅认证</button>
+            </div>
+            <input id="logSearch" class="logSearch" type="search" placeholder="搜索日志关键字…">
+          </div>
+          <small id="logRange">本次运行 · 最多 200 条</small>
+        </div>
+        <div id="eventList" class="logListScroll"></div><div id="outageList" class="logListScroll" hidden></div>
       </article>
     </section>
     <section id="panel-diagnostics" hidden>
@@ -711,9 +761,23 @@
     <section id="panel-settings" class="settingsPage" hidden>
       <article>
         <div class="between"><h2>校园账号</h2><span id="credStatusTag"></span></div>
-        <p>选择已绑定的运营商。学号和密码都留空时，仅重连 Wi-Fi。</p>
+        <p>选择校区档案与已绑定的运营商。学号和密码都留空时，仅重连 Wi-Fi。</p>
+        <div class="campusBox">
+          <div class="between">
+            <div><b>校区与认证档案</b><p id="campusDesc">默认适配浦口校区教学区 NTY 与宿舍运营商网段，校验校内认证页特征。</p></div>
+            <div id="campusGroup" class="segments" role="group" aria-label="校区档案">
+              <button data-campus="njts-pukou" aria-pressed="true">浦口校区</button>
+              <button data-campus="njts-general" aria-pressed="false">多校区通用</button>
+              <button data-campus="custom-drcom" aria-pressed="false">自定义网关</button>
+            </div>
+          </div>
+          <div id="customCampusFields" class="fields" hidden>
+            <div><label for="setPortalHost">认证网关地址</label><input id="setPortalHost" maxlength="120" placeholder="192.168.138.198 或校内域名"></div>
+            <div><label for="setCustomSuffix">自定义运营商后缀（选填）</label><input id="setCustomSuffix" maxlength="32" placeholder="如 @telecom，留空按运营商自动适配"></div>
+          </div>
+        </div>
         <div id="carrierGroup" class="segments" role="group" aria-label="运营商">
-          <button data-carrier="联通">中国联通</button><button data-carrier="移动">中国移动</button><button data-carrier="校园网">普通校园网</button>
+          <button data-carrier="联通">中国联通</button><button data-carrier="移动">中国移动</button><button data-carrier="电信" id="carrierTelecom" hidden>中国电信</button><button data-carrier="校园网">普通校园网</button>
         </div>
         <div class="fields">
           <div><label for="setUser">学号</label>
@@ -729,11 +793,19 @@
       </article>
       <article>
         <h2>信任的网络</h2>
-        <p>仅在选中的网络自动认证。宿舍 Wi-Fi 需要先在 Windows 中保存。</p>
+        <p>支持添加多个宿舍/实验室 Wi-Fi；断线或移动时按信号强度与列表顺序自动切换并重连。</p>
         <div class="fields">
-          <label class="checkCard"><input type="checkbox" id="setSchool"><span><b>教学区 · NTY</b><small>允许在学校 Wi-Fi 上认证</small></span></label>
-          <div><label for="setDorm">宿舍 Wi-Fi</label><input id="setDorm" maxlength="32" placeholder="输入网络名称（选填）"></div>
+          <label class="checkCard"><input type="checkbox" id="setSchool"><span><b id="schoolWifiLabel">教学区 · NTY</b><small>允许在学校 Wi-Fi 上认证</small></span></label>
+          <div>
+            <label for="setDorm">宿舍 / 自定义 Wi-Fi（支持多个）</label>
+            <div class="wifiAddRow">
+              <input id="setDorm" maxlength="160" placeholder="输入 Wi-Fi 名称（可用逗号分隔多个）">
+              <button type="button" id="addDormBtn" class="secondary">添加</button>
+              <button type="button" id="addCurrentWifiBtn" class="secondary">添加当前</button>
+            </div>
+          </div>
         </div>
+        <div id="dormChips" class="wifiChips" aria-label="已添加的自定义 Wi-Fi"></div>
       </article>
       <article>
         <div class="between"><h2>传输安全</h2><span id="httpRiskTag"></span></div>
@@ -899,13 +971,20 @@
       let stopped = false;
       let points = [];
       let chartSeconds = 60;
+      let chartPaused = false;
+      let showDown = true;
+      let showUp = true;
       let cursorTime = null;
+      let logFilter = "all";
+      let logQuery = "";
       let diagResult = {};
       let diagBusy = false;
       let latestBackup = null;
       let settingsLoaded = false;
       let settingsDirty = false;
       let formCarrier = "";
+      let formCampus = "njts-pukou";
+      let formDorms = [];
 
       async function api(name, body = {}) {
         const r = await fetch("/" + name, {
@@ -938,7 +1017,11 @@
           || m(/^(\d+) 小时 (\d+) 分$/, "$1h $2m")
           || m(/^(下载|上传)\s+(.+)$/, (_,direction,rate) => t(direction) + "  " + rate)
           || m(/^峰值\s+(.+)$/, "Peak $1")
+          || m(/^均值\s+(.+?)\s+·\s+累计\s+(.+)$/, "Avg $1 · Total $2")
+          || m(/^均值\s+(.+)$/, "Avg $1")
           || m(/^DNS\s+(\d+\s*ms)$/, "DNS $1")
+          || m(/^(\d+) 分钟前$/, "$1m ago")
+          || m(/^(\d+) 分钟$/, "$1m")
           || m(/^(.+)。已暂停重试$/, (_,reason) => t(reason) + ". Retries paused.")
           || m(/^(.+)，且尚未勾选允许 HTTP 明文登录，未发送密码。$/, (_,reason) => t(reason) + ". HTTP is disabled. No password was sent.")
           || m(/^(.+)，未发送密码。请查看「账号与网络」$/, (_,reason) => t(reason) + ". No password was sent. See Account & Wi-Fi.")
@@ -1101,9 +1184,66 @@
         const events = button.dataset.log === "events";
         $("eventList").hidden = !events;
         $("outageList").hidden = events;
-        label($("logRange"), (events ? "本次运行" : "近 30 天") + " · 最近 20 条");
+        $("logFilterGroup").hidden = !events;
+        $("logSearch").hidden = !events;
+        label($("logRange"), events ? "本次运行 · 最多 200 条" : "近 30 天 · 最近 20 条");
         all("[data-log]").forEach(b => b.setAttribute("aria-pressed", b === button));
       });
+      all("#logFilterGroup button").forEach(button => button.onclick = () => {
+        logFilter = button.dataset.level;
+        all("#logFilterGroup button").forEach(b => b.setAttribute("aria-pressed", b === button));
+        lastLog = "";
+        if (data) renderLog(data);
+      });
+      $("logSearch").addEventListener("input", () => {
+        logQuery = $("logSearch").value.trim().toLowerCase();
+        lastLog = "";
+        if (data) renderLog(data);
+      });
+      function formatReportMarkdown(report) {
+        const c = report.connection || {};
+        const q = c.quality || {};
+        const lines = [
+          `# CampusLink Diagnostic Report`,
+          `- Exported: ${report.exported_at || "—"}`,
+          `- Version: v${report.version || "—"} (${report.platform || "Desktop"})`,
+          `- Campus Profile: ${(report.campus_profile && report.campus_profile.name) || "—"} (${(report.campus_profile && report.campus_profile.portal_host) || "—"})`,
+          `- Wi-Fi: ${c.ssid || "Disconnected"} (${c.signal || "—"}) · Adapter: ${c.alias || "—"}`,
+          `- Status: Portal=${c.portal || "—"}, Internet=${c.internet || "—"}, Route=${(c.route && c.route.detail) || "—"}`,
+          `- Quality: Latency=${q.latency ?? "—"} ms, Jitter=${q.jitter ?? "—"} ms, Loss=${q.loss ?? "—"}%`,
+          ``,
+          `## Recent Events (${(report.events || []).length})`,
+          ...(report.events || []).slice(0, 40).map(([tm, msg]) => `- [${tm}] ${msg}`),
+        ];
+        return lines.join("\n");
+      }
+      $("copyLogBtn").onclick = async () => {
+        try {
+          const report = await api("export");
+          await navigator.clipboard.writeText(formatReportMarkdown(report));
+          toast("已复制脱敏诊断日志");
+        } catch (err) {
+          toast(err.message || "复制失败");
+        }
+      };
+      $("exportReportBtn").onclick = async () => {
+        try {
+          const report = await api("export");
+          const blob = new Blob([JSON.stringify(report, null, 2)], { type: "application/json;charset=utf-8" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");
+          const stamp = new Date().toISOString().replace(/[:T]/g, "-").slice(0, 19);
+          a.href = url;
+          a.download = `campuslink-report-${stamp}.json`;
+          document.body.append(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 1000);
+          toast("已导出脱敏诊断报告");
+        } catch (err) {
+          toast(err.message || "导出失败");
+        }
+      };
 
       function showDetails(key) {
         if (!data) return;
@@ -1141,24 +1281,29 @@
           else label(subEl, sub || "—");
         }
       }
+      function classifyEvent(text) {
+        if (/失败|暂停|异常|拒绝|断开|未连接|受限|超时|无法|未通过|不通|未认证/.test(text)) return ["alert","需要关注","tab-diagnostics","is-alert","异常"];
+        if (/认证成功|登录成功|正在登录|测试自动登录/.test(text)) return ["verified","校园认证","nodePortal","is-auth","认证"];
+        if (/正常|恢复|已连接/.test(text)) return ["success","连接状态","nodeWifi","is-ok","状态"];
+        if (/检测|探测/.test(text)) return ["pending","网络检测","tab-diagnostics","","检测"];
+        return ["pending","系统动态","tab-history","","系统"];
+      }
       function logEntries(id, rows) {
         const box = $(id);
         if (!rows.length) {
-          box.replaceChildren(element("div", id === "outageList" ? "近 30 天暂无掉线记录" : "暂无运行记录", "empty"));
+          box.replaceChildren(element("div", id === "outageList" ? "近 30 天暂无掉线记录" : "暂无匹配日志", "empty"));
           return;
         }
         box.replaceChildren(...rows.map(([time, text]) => {
           const entry = element("div", null, "entry");
+          const [status, category, source, badgeClass, shortTag] = classifyEvent(text);
           if (id === "recentList") {
-            const issue = /失败|暂停|异常|拒绝|断开|未连接|受限|超时|无法|未通过|不通|未认证/.test(text);
-            const [status, category, source] = issue ? ["alert","需要关注","tab-diagnostics"] :
-              /认证成功|登录成功|正在登录/.test(text) ? ["verified","校园认证","nodePortal"] :
-              /正常|恢复|已连接/.test(text) ? ["success","连接状态","nodeWifi"] :
-              /检测|探测/.test(text) ? ["pending","网络检测","tab-diagnostics"] : ["pending","系统动态","tab-history"];
             entry.classList.add(status);
             const icon = element("span",null,"eventIcon");
             icon.append($(source).querySelector("svg").cloneNode(true));
             entry.append(icon,element("b",category));
+          } else if (id === "eventList") {
+            entry.append(element("span", shortTag, "logBadge " + badgeClass));
           }
           entry.append(element("time",time),element("div",text));
           return entry;
@@ -1168,14 +1313,21 @@
       function renderLog(d) {
         const history = d.history || {};
         const events = d.events || [];
-        const signature = JSON.stringify([history,events]);
+        const signature = JSON.stringify([history, events, logFilter, logQuery]);
         if (signature === lastLog) return;
         lastLog = signature;
         label($("kpiCount"), history.count || 0);
         label($("kpiRecovered"), history.recovered || 0);
         label($("kpiDuration"), formatDuration(history.seconds));
         logEntries("recentList",events.slice(0,3));
-        logEntries("eventList",events);
+        const filtered = events.filter(([tm, text]) => {
+          const [st] = classifyEvent(text);
+          if (logFilter === "alert" && st !== "alert") return false;
+          if (logFilter === "auth" && st !== "verified") return false;
+          if (logQuery && !(tm + " " + text + " " + t(text)).toLowerCase().includes(logQuery)) return false;
+          return true;
+        });
+        logEntries("eventList", filtered);
         logEntries("outageList",(history.rows || []).map(r => [
           new Date(r.start*1000).toLocaleString(language === "en" ? "en-GB" : "zh-CN"),
           [r.reason, formatDuration(r.end-r.start), r.result].join(" · ")
@@ -1204,10 +1356,13 @@
         if (d.ssid) $("heroSsid").textContent = d.ssid;
         else label($("heroSsid"), "等待无线连接");
         label($("heroCarrier"), !d.ssid || d.portal === "范围外" ? "" :
-          ({联通:"中国联通",移动:"中国移动"})[s.carrier] || s.carrier || "");
+          ({联通:"中国联通",移动:"中国移动",电信:"中国电信"})[s.carrier] || s.carrier || "");
         label($("profileName"), ready ? "已配置账号" : "配置账号");
         if (ready && s.user.length > 5) {
           $("profileName").textContent = s.user.slice(0,3) + "••••" + s.user.slice(-2);
+        }
+        if (d.campus_profile?.short_name) {
+          label($("school"), d.campus_profile.id === "njts-pukou" ? "南京铁道职院" : d.campus_profile.short_name);
         }
         label($("daemonLabel"), watched ? "自动守护中" : s.auto ? "守护待命" : "守护未开启");
         $("daemonLabel").parentNode.dataset.active = String(!!watched);
@@ -1239,7 +1394,7 @@
           }
           $("nodeWifiVal").append(signal);
         }
-        const carrierLabel = ({联通:"中国联通",移动:"中国移动"})[s.carrier] || s.carrier;
+        const carrierLabel = ({联通:"中国联通",移动:"中国移动",电信:"中国电信"})[s.carrier] || s.carrier;
         const portalSub = !ready ? "仅连接 Wi-Fi" : [carrierLabel, s.allow_http ? "HTTP" : "HTTPS"].filter(Boolean).join(" · ");
         node("Portal",d.portal,d.portal === "已认证" ? "ok" : needsLogin ? "warn" : "", portalSub);
         const proxyDown = route.proxy && route.proxy_reachable === false;
@@ -1251,6 +1406,7 @@
         const netSub = checking ? "正在检测" : limited ? "网页访问正常" : (online ? (q.latency != null ? `${q.latency} ms · 多源正常` : "多源正常") : (d.ssid ? "外网检测失败" : "未连接"));
         node("Net",limited ? "探测受限" : d.internet,limited ? "warn" : online ? "ok" : checking ? "" : "danger", netSub);
         label($("latency"), q.limited ? "受限" : q.latency == null ? "—" : q.latency + " ms");
+        label($("jitter"), q.limited || q.jitter == null ? "—" : "±" + q.jitter + " ms");
         label($("loss"), q.limited || q.loss == null ? "—" : q.loss + "%");
         if (d.update && !$("checkVersionBtn").disabled) showVersion(d.update);
         if (!settingsLoaded && !settingsDirty) { syncSettingsForm(d); settingsLoaded = true; }
@@ -1359,6 +1515,13 @@
         if (kb == null) return ["—", ""];
         return kb >= 1024 ? [(kb / 1024).toFixed(2), "MB/s"] : [kb.toFixed(1), "KB/s"];
       }
+      function formatBytes(bytes) {
+        if (bytes == null || !Number.isFinite(bytes)) return "";
+        if (bytes >= 1024 ** 3) return (bytes / 1024 ** 3).toFixed(2) + " GB";
+        if (bytes >= 1024 ** 2) return (bytes / 1024 ** 2).toFixed(1) + " MB";
+        if (bytes >= 1024) return (bytes / 1024).toFixed(0) + " KB";
+        return bytes + " B";
+      }
       function formatDuration(sec) {
         if (!sec || sec < 60) return (sec || 0) + " 秒";
         if (sec < 3600) return Math.floor(sec / 60) + " 分 " + (sec % 60) + " 秒";
@@ -1391,10 +1554,10 @@
         $("mUp").textContent = un; $("mUpUnit").textContent = uu;
 
         previous = { ssid: d.ssid, rx: d.rx, tx: d.tx, t: now, rxRate: rxRate || 0, txRate: txRate || 0 };
-        points = points.filter(p => now - p.t <= 60000);
+        points = points.filter(p => now - p.t <= 300000);
         if (valid) points.push(previous);
 
-        renderChartSvg(now, d);
+        if (!chartPaused) renderChartSvg(now, d);
       }
 
       function visiblePoints(now) {
@@ -1408,16 +1571,22 @@
         if (samples.length) {
           const maxRx = Math.max(...samples.map(p => p.rxRate));
           const maxTx = Math.max(...samples.map(p => p.txRate));
+          const avgRx = samples.reduce((s, p) => s + p.rxRate, 0) / samples.length;
+          const avgTx = samples.reduce((s, p) => s + p.txRate, 0) / samples.length;
+          const totRx = formatBytes(d?.session_rx);
+          const totTx = formatBytes(d?.session_tx);
           label($("mDownPeak"), "峰值 " + speedParts(maxRx).join(" "));
           label($("mUpPeak"), "峰值 " + speedParts(maxTx).join(" "));
+          label($("mDownMeta"), totRx ? `均值 ${speedParts(avgRx).join(" ")} · 累计 ${totRx}` : `均值 ${speedParts(avgRx).join(" ")}`);
+          label($("mUpMeta"), totTx ? `均值 ${speedParts(avgTx).join(" ")} · 累计 ${totTx}` : `均值 ${speedParts(avgTx).join(" ")}`);
         } else {
-          $("mDownPeak").textContent = "";
-          $("mUpPeak").textContent = "";
+          $("mDownPeak").textContent = $("mUpPeak").textContent = "";
+          $("mDownMeta").textContent = $("mUpMeta").textContent = "";
         }
         $("speedChart").setAttribute("viewBox", `0 0 ${w} ${h}`);
         const padT = 14, padB = 10;
         const plotW = w;
-        const maxKb = Math.max(64, ...samples.map(p => Math.max(p.rxRate, p.txRate))) * 1.2;
+        const maxKb = Math.max(64, ...samples.map(p => Math.max(showDown ? p.rxRate : 0, showUp ? p.txRate : 0))) * 1.2;
 
         const midY = (padT + h - padB) / 2;
         const vGrid = [0.25, 0.5, 0.75].map(r => `<line x1="${(plotW * r).toFixed(1)}" y1="${padT}" x2="${(plotW * r).toFixed(1)}" y2="${h - padB}" stroke="var(--line)" opacity="0.65" />`).join("");
@@ -1458,8 +1627,8 @@
           const [hdn, hdu] = speedParts(p.rxRate), [hun, huu] = speedParts(p.txRate);
           hoverSvg = `
             <line x1="${hx.toFixed(1)}" y1="${padT}" x2="${hx.toFixed(1)}" y2="${h - padB}" stroke="var(--accent)" stroke-width="1" stroke-dasharray="3 3" opacity="0.7" />
-            <circle cx="${hx.toFixed(1)}" cy="${hdy.toFixed(1)}" r="4.2" fill="var(--down)" stroke="var(--paper)" stroke-width="1.8" />
-            <circle cx="${hx.toFixed(1)}" cy="${huy.toFixed(1)}" r="3.4" fill="var(--up)" stroke="var(--paper)" stroke-width="1.5" />
+            ${showDown ? `<circle cx="${hx.toFixed(1)}" cy="${hdy.toFixed(1)}" r="4.2" fill="var(--down)" stroke="var(--paper)" stroke-width="1.8" />` : ""}
+            ${showUp ? `<circle cx="${hx.toFixed(1)}" cy="${huy.toFixed(1)}" r="3.4" fill="var(--up)" stroke="var(--paper)" stroke-width="1.5" />` : ""}
           `;
           tip.children[0].textContent = time;
           label(tip.children[1], `下载  ${hdn} ${hdu}`);
@@ -1471,6 +1640,14 @@
           $("chartBox").removeAttribute("aria-description");
           tip.classList.remove("is-visible");
         }
+
+        const curvesSvg = `
+          ${showUp ? `<path d="${uArea}" fill="url(#scopeUpFill)" />` : ""}
+          ${showDown ? `<path d="${dArea}" fill="url(#scopeFill)" />` : ""}
+          ${showDown ? `<path class="downLine" d="${dLine}" fill="none" stroke="var(--down)" stroke-width="2.1" stroke-linecap="round" />` : ""}
+          ${showUp ? `<path class="upLine" d="${uLine}" fill="none" stroke="var(--up)" stroke-width="1.8" stroke-linecap="round" />` : ""}
+          ${hoverSvg || (showDown ? marker(lastD,"var(--down)") : "") + (showUp ? marker(lastU,"var(--up)") : "")}
+        `;
 
         $("speedChart").innerHTML = `
           <defs>
@@ -1489,22 +1666,37 @@
           <line x1="0" y1="${h - padB}" x2="${plotW}" y2="${h - padB}" stroke="var(--line)" />
           <text x="4" y="${(padT - 3).toFixed(1)}" text-anchor="start" font-size="10" font-family="Consolas,monospace" fill="var(--hint)" opacity="0.86" style="paint-order:stroke;stroke:var(--paper);stroke-width:3px;stroke-linejoin:round">${topLabel}</text>
           <text x="4" y="${(midY - 3).toFixed(1)}" text-anchor="start" font-size="10" font-family="Consolas,monospace" fill="var(--hint)" opacity="0.72" style="paint-order:stroke;stroke:var(--paper);stroke-width:3px;stroke-linejoin:round">${midLabel}</text>
-          <path d="${uArea}" fill="url(#scopeUpFill)" />
-          <path d="${dArea}" fill="url(#scopeFill)" />
-          <path class="downLine" d="${dLine}" fill="none" stroke="var(--down)" stroke-width="2.1" stroke-linecap="round" />
-          <path class="upLine" d="${uLine}" fill="none" stroke="var(--up)" stroke-width="1.8" stroke-linecap="round" />
-          ${hoverSvg || marker(lastD,"var(--down)") + marker(lastU,"var(--up)")}
+          ${curvesSvg}
         `;
       }
 
+      function formatScaleTick(sec, first) {
+        if (sec >= 60 && sec % 60 === 0) return (sec / 60) + (first ? " 分钟前" : " 分钟");
+        return sec + (first ? " 秒前" : " 秒");
+      }
       all("[data-range]").forEach(button => button.onclick = () => {
         chartSeconds = Number(button.dataset.range);
         cursorTime = null;
         all("[data-range]").forEach(b => b.setAttribute("aria-pressed", b === button));
         all(".scale span").forEach((tick, i) => {
-          if (i < 4) label(tick, chartSeconds * (4 - i) / 4 + (i ? " 秒" : " 秒前"));
+          if (i < 4) label(tick, formatScaleTick(Math.round(chartSeconds * (4 - i) / 4), i === 0));
         });
         renderChartSvg(Date.now(), data);
+      });
+      $("pauseChartBtn").onclick = () => {
+        chartPaused = !chartPaused;
+        $("pauseChartBtn").setAttribute("aria-pressed", String(chartPaused));
+        label($("pauseChartBtn"), chartPaused ? "继续" : "暂停");
+        if (!chartPaused && data) renderChartSvg(Date.now(), data);
+      };
+      all("[data-channel]").forEach(card => card.onclick = () => {
+        const ch = card.dataset.channel;
+        if (ch === "down" && showDown && !showUp) return;
+        if (ch === "up" && showUp && !showDown) return;
+        if (ch === "down") showDown = !showDown;
+        else showUp = !showUp;
+        card.classList.toggle("is-muted", ch === "down" ? !showDown : !showUp);
+        if (data) renderChartSvg(Date.now(), data);
       });
       new ResizeObserver(() => {
         if (data) renderChartSvg(Date.now(), data);
@@ -1668,17 +1860,86 @@
         $("pipSettings").hidden = !dirty;
       }
 
+      function activeCampusMeta() {
+        const list = data?.campuses || [];
+        return list.find(p => p.id === formCampus) || {
+          id: formCampus,
+          description: "默认适配浦口校区教学区 NTY 与宿舍运营商网段，校验校内认证页特征。",
+          portal_host: "192.168.138.198",
+          default_ssid: "NTY",
+          allow_custom_portal: formCampus !== "njts-pukou",
+          carriers: formCampus === "njts-pukou" ? ["联通", "移动", "校园网"] : ["联通", "移动", "电信", "校园网"],
+        };
+      }
+      function updateCampusUi() {
+        const meta = activeCampusMeta();
+        all("#campusGroup button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.campus === formCampus)));
+        label($("campusDesc"), meta.description || "");
+        $("customCampusFields").hidden = !meta.allow_custom_portal;
+        if (!$("setPortalHost").value && meta.portal_host) $("setPortalHost").value = meta.portal_host;
+        const carrierList = Array.isArray(meta.carriers) ? meta.carriers : Object.keys(meta.carriers || {});
+        $("carrierTelecom").hidden = !carrierList.includes("电信");
+        if ($("carrierTelecom").hidden && formCarrier === "电信") formCarrier = "联通";
+        $("carrierGroup").querySelectorAll("[data-carrier]").forEach(b => {
+          b.setAttribute("aria-pressed", String(b.dataset.carrier === formCarrier));
+        });
+      }
+      function parseDormInput(raw) {
+        return String(raw || "").split(/[,，、;\n\r]+/).map(s => s.trim()).filter(Boolean);
+      }
+      function renderDormChips() {
+        const box = $("dormChips");
+        box.replaceChildren(...formDorms.map(ssid => {
+          const chip = element("span", null, "wifiChip");
+          const name = document.createElement("span");
+          name.setAttribute("translate", "no");
+          name.textContent = ssid;
+          const del = document.createElement("button");
+          del.type = "button";
+          del.textContent = "×";
+          label(del, "移除", "aria-label");
+          del.onclick = () => {
+            formDorms = formDorms.filter(x => x !== ssid);
+            renderDormChips();
+            markDirty(true);
+          };
+          chip.append(name, del);
+          return chip;
+        }));
+      }
+      function addDorms(list) {
+        let added = 0;
+        for (const item of list) {
+          const clean = String(item || "").trim();
+          if (!clean || clean === "NTY" || formDorms.includes(clean)) continue;
+          if (clean.length > 32) { toast("Wi-Fi 名称最多 32 个字符"); continue; }
+          if (formDorms.length >= 11) { toast("最多添加 12 个信任 Wi-Fi"); break; }
+          formDorms.push(clean);
+          added++;
+        }
+        if (added) {
+          renderDormChips();
+          markDirty(true);
+        }
+        return added;
+      }
+
       function syncSettingsForm(d) {
         const s = d.settings || {};
         const first = !s.names || !s.names.length;
         formCarrier = s.carrier || "";
+        formCampus = s.campus_id || d.campus_profile?.id || "njts-pukou";
         $("testLoginResult").hidden = true;
         $("setUser").value = s.user || "";
         $("setPass").value = "";
         $("setPass").type = "password";
         label($("togglePassBtn"), "显示");
         label($("setPass"), s.user ? "留空保留已保存的密码" : "请输入校园网密码", "placeholder");
-        $("setDorm").value = first ? (d.ssid && d.ssid !== "NTY" ? d.ssid : "") : (s.names.find(n => n !== "NTY") || "");
+        $("setPortalHost").value = s.portal_host || d.campus_profile?.portal_host || "192.168.138.198";
+        $("setCustomSuffix").value = s.custom_suffix || "";
+        formDorms = first ? (d.ssid && d.ssid !== "NTY" ? [d.ssid] : []) : (s.names || []).filter(n => n !== "NTY");
+        $("setDorm").value = "";
+        renderDormChips();
         $("setSchool").checked = first || (s.names || []).includes("NTY");
         setSwitch("swAuto", first || !!s.auto);
         setSwitch("swStartup", first || !!s.startup);
@@ -1687,9 +1948,7 @@
         setSwitch("swUpdates", s.updates !== false);
         setSwitch("swAllowHttp", !!s.allow_http);
 
-        $("carrierGroup").querySelectorAll("[data-carrier]").forEach(b => {
-          b.setAttribute("aria-pressed", String(b.dataset.carrier === formCarrier));
-        });
+        updateCampusUi();
         $("httpRiskTag").className = "tag mono " + (s.allow_http ? "tag-warn" : "tag-ok");
         label($("httpRiskTag"), s.allow_http ? "已允许 HTTP" : "仅 HTTPS");
         $("credStatusTag").className = "tag " + (s.user ? "tag-ok" : "tag-neutral");
@@ -1701,11 +1960,19 @@
       }
 
       function collectForm() {
+        const mergedDorms = [...formDorms];
+        for (const extra of parseDormInput($("setDorm").value)) {
+          if (extra !== "NTY" && !mergedDorms.includes(extra)) mergedDorms.push(extra);
+        }
         return {
           user: $("setUser").value,
           password: $("setPass").value,
           carrier: formCarrier,
-          dorm: $("setDorm").value,
+          campus_id: formCampus,
+          portal_host: $("setPortalHost").value.trim(),
+          custom_suffix: $("setCustomSuffix").value.trim(),
+          dorms: mergedDorms,
+          dorm: mergedDorms[0] || "",
           school: $("setSchool").checked,
           auto: getSwitch("swAuto"),
           startup: getSwitch("swStartup"),
@@ -1715,6 +1982,39 @@
           allow_http: getSwitch("swAllowHttp")
         };
       }
+
+      all("#campusGroup button").forEach(b => {
+        b.addEventListener("click", () => {
+          formCampus = b.dataset.campus;
+          updateCampusUi();
+          markDirty(true);
+        });
+      });
+      $("setPortalHost").addEventListener("input", () => markDirty(true));
+      $("setCustomSuffix").addEventListener("input", () => markDirty(true));
+      $("addDormBtn").addEventListener("click", () => {
+        const items = parseDormInput($("setDorm").value);
+        if (!items.length) return;
+        addDorms(items);
+        $("setDorm").value = "";
+      });
+      $("setDorm").addEventListener("keydown", e => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          $("addDormBtn").click();
+        }
+      });
+      $("addCurrentWifiBtn").addEventListener("click", () => {
+        const cur = data?.ssid;
+        if (!cur) return toast("当前未连接 Wi-Fi");
+        if (cur === "NTY") {
+          $("setSchool").checked = true;
+          markDirty(true);
+          return toast("已勾选教学区 NTY");
+        }
+        if (addDorms([cur])) toast("已添加当前 Wi-Fi");
+        else toast("该 Wi-Fi 已在信任列表中");
+      });
 
       $("carrierGroup").querySelectorAll("[data-carrier]").forEach(b => {
         b.addEventListener("click", () => {

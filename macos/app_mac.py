@@ -22,6 +22,7 @@ ROOT = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent.parent))
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+import campus_profiles  # noqa: E402
 from localization import Language  # noqa: E402
 
 try:
@@ -74,11 +75,13 @@ transient_errors = 0
 last_repair = 0
 notified = False
 last_ssid = ""
+last_scan = {}
+session_io_base = {}
 
 
 def note(text):
     if not state["events"] or state["events"][0][1] != text:
-        state["events"] = [[time.strftime("%H:%M:%S"), text], *state["events"][:19]]
+        state["events"] = [[time.strftime("%H:%M:%S"), text], *state["events"][:199]]
     state["message"] = text
 
 
@@ -127,20 +130,34 @@ def _load_auth_pause(cfg):
 def _parse_credentials(form):
     name = str(form.get("user", "")).strip()
     carrier = str(form.get("carrier", ""))
-    dorm = str(form.get("dorm", "")).strip()
-    names = (["NTY"] if form.get("school") else []) + ([dorm] if dorm and dorm != "NTY" else [])
+    campus_id = str(form.get("campus_id") or config.get("campus_id") or campus_profiles.DEFAULT_ID)
+    if campus_id not in campus_profiles.PROFILES:
+        campus_id = campus_profiles.DEFAULT_ID
+    profile_def = campus_profiles.PROFILES[campus_id]
+    portal_host = ""
+    if profile_def.get("allow_custom_portal"):
+        portal_host = campus_profiles.validate_portal_host(form.get("portal_host", "")) or profile_def["portal_host"]
+    custom_suffix = campus_profiles.validate_custom_suffix(form.get("custom_suffix", ""))
+    default_ssid = profile_def.get("default_ssid") or "NTY"
+    names = campus_profiles.parse_wifi_names(
+        raw_dorms=form.get("dorms"),
+        include_default=bool(form.get("school")),
+        default_ssid=default_ssid,
+        legacy_dorm=str(form.get("dorm", "")),
+    )
     raw_password = str(form.get("password", ""))
     password = raw_password or (config.get("password") if name and name == config.get("user") else "")
-    if not names or carrier not in campus.CARRIERS:
+    allowed_carriers = set(campus.CARRIERS) | set(profile_def.get("carriers", {}))
+    if not names or carrier not in allowed_carriers:
         raise ValueError("请选择运营商，并指定至少一个 Wi-Fi。")
     if "@" in name:
         raise ValueError("学号无需填写 @ 后缀，请只输入纯学号。")
-    return name, password, carrier, names
+    return name, password, carrier, names, campus_id, portal_host, custom_suffix
 
 
 def save(form):
     global config, transient_errors
-    name, password, carrier, names = _parse_credentials(form)
+    name, password, carrier, names, campus_id, portal_host, custom_suffix = _parse_credentials(form)
     if bool(name) != bool(password) or (config.get("user") and not name):
         raise ValueError("请同时填写学号和密码，学号无需后缀。移除账号请使用“清除账号”。")
     data = dict(
@@ -148,6 +165,9 @@ def save(form):
         password=password,
         names=names,
         carrier=carrier,
+        campus_id=campus_id,
+        portal_host=portal_host,
+        custom_suffix=custom_suffix,
         auto=bool(form.get("auto")),
         startup=bool(form.get("startup")),
         allow_http=bool(form.get("allow_http")),
@@ -166,8 +186,20 @@ def save(form):
 
 
 def test_login(form):
-    name, password, carrier, names = _parse_credentials(form)
+    name, password, carrier, names, campus_id, portal_host, custom_suffix = _parse_credentials(form)
     allow_http = bool(form.get("allow_http"))
+    test_cfg = dict(
+        user=name,
+        password=password,
+        carrier=carrier,
+        names=names,
+        campus_id=campus_id,
+        portal_host=portal_host,
+        custom_suffix=custom_suffix,
+        allow_http=allow_http,
+    )
+    profile = campus_profiles.resolve_profile(test_cfg)
+    custom_host = profile["portal_host"] if profile["portal_host"] != campus.PORTAL else None
     ssid, alias, _ = campus.wifi()
 
     if not name and not password:
@@ -177,7 +209,7 @@ def test_login(form):
                 status="wifi_only_offline",
                 message="当前未连接 Wi-Fi。请先打开无线开关并连接 NTY 或宿舍 Wi-Fi。",
             )
-        if not campus.is_trusted_network(ssid, alias, dict(names=names)):
+        if not campus.is_trusted_network(ssid, alias, test_cfg):
             return dict(
                 ok=False,
                 status="wrong_wifi",
@@ -197,7 +229,7 @@ def test_login(form):
             status="no_wifi",
             message="当前未连接 Wi-Fi。请先打开无线开关并连接 NTY 或宿舍 Wi-Fi。",
         )
-    if not campus.is_trusted_network(ssid, alias, dict(names=names)):
+    if not campus.is_trusted_network(ssid, alias, test_cfg):
         return dict(
             ok=False,
             status="wrong_wifi",
@@ -205,7 +237,7 @@ def test_login(form):
         )
 
     try:
-        portal_data = campus.status(alias)
+        portal_data = campus.status(alias, host=custom_host) if custom_host else campus.status(alias)
     except (OSError, ValueError, http.client.HTTPException, EOFError):
         return dict(
             ok=False,
@@ -220,7 +252,7 @@ def test_login(form):
             message="当前已认证，尚未验证新密码。程序不会主动注销现有会话，也不会把当前在线状态当作新密码验证成功。",
         )
 
-    secure, tls_reason = campus.secure_status(alias)
+    secure, tls_reason = campus.secure_status(alias, host=custom_host) if custom_host else campus.secure_status(alias)
     if secure is None and not allow_http:
         return dict(
             ok=False,
@@ -228,7 +260,6 @@ def test_login(form):
             message=tls_reason + "，且尚未勾选允许 HTTP 明文登录，未发送密码。",
         )
 
-    test_cfg = dict(user=name, password=password, carrier=carrier, names=names, allow_http=allow_http)
     try:
         accepted = campus.login(ssid, alias, portal_data, test_cfg)
     except campus.LoginError as err:
@@ -238,7 +269,7 @@ def test_login(form):
 
     time.sleep(2 if accepted else 1)
     try:
-        after = campus.status(alias)
+        after = campus.status(alias, host=custom_host) if custom_host else campus.status(alias)
         authed = str(after.get("result")) == "1"
     except (OSError, ValueError, http.client.HTTPException, EOFError):
         authed = False
@@ -434,14 +465,61 @@ def monitor():
 def snapshot():
     settings = {k: v for k, v in config.items() if k != "password"}
     settings["startup"] = keychain.startup_registered()
-    io = psutil.net_io_counters(pernic=True).get(state["alias"])
+    profile = campus_profiles.resolve_profile(config)
+    settings.setdefault("campus_id", profile["id"])
+    settings.setdefault("portal_host", profile["portal_host"])
+    alias = state["alias"]
+    io = psutil.net_io_counters(pernic=True).get(alias)
+    session_rx = session_tx = None
+    if io and alias:
+        base = session_io_base.get(alias)
+        if not base or io.bytes_recv < base[0] or io.bytes_sent < base[1]:
+            session_io_base[alias] = (io.bytes_recv, io.bytes_sent)
+            base = session_io_base[alias]
+        session_rx = io.bytes_recv - base[0]
+        session_tx = io.bytes_sent - base[1]
     return dict(
         state,
         settings=settings,
+        campus_profile=dict(id=profile["id"], name=profile["name"], short_name=profile.get("short_name", profile["name"]), portal_host=profile["portal_host"], default_ssid=profile.get("default_ssid", "")),
+        campuses=campus_profiles.list_profiles(),
         update=update_info.copy(),
         history=history.summary(int(time.time())) if history else {},
         rx=io.bytes_recv if io else None,
         tx=io.bytes_sent if io else None,
+        session_rx=session_rx,
+        session_tx=session_tx,
+    )
+
+
+def export_report():
+    snap = snapshot()
+    user = str(config.get("user") or "")
+    masked_user = (user[:3] + "****" + user[-2:]) if len(user) > 5 else ("***" if user else "")
+    return dict(
+        exported_at=time.strftime("%Y-%m-%d %H:%M:%S"),
+        version=VERSION,
+        platform="macOS (Beta)",
+        campus_profile=snap.get("campus_profile"),
+        account=dict(configured=bool(user), masked_id=masked_user, carrier=config.get("carrier", ""), trusted_count=len(config.get("names", [])), allow_http=bool(config.get("allow_http"))),
+        connection=dict(
+            ssid=snap.get("ssid"),
+            alias=snap.get("alias"),
+            signal=snap.get("signal"),
+            portal=snap.get("portal"),
+            internet=snap.get("internet"),
+            checked=snap.get("checked"),
+            message=snap.get("message"),
+            route=snap.get("route"),
+            dns=snap.get("dns"),
+            probes=snap.get("probes"),
+            quality=snap.get("quality"),
+            session_rx_bytes=snap.get("session_rx"),
+            session_tx_bytes=snap.get("session_tx"),
+        ),
+        outages_summary=snap.get("history"),
+        diagnostics=last_scan,
+        events=snap.get("events", []),
     )
 
 
@@ -502,7 +580,12 @@ class Panel(BaseHTTPRequestHandler):
                 names = config.get("names", [])
                 if not ssid or (names and not campus.is_trusted_network(ssid, alias, config)):
                     raise ValueError("请先连接已保存的校园 Wi-Fi")
-                return self.reply({"message": campus.secure_status(alias)[1]})
+                profile = campus_profiles.resolve_profile(config)
+                custom_host = profile["portal_host"] if profile["portal_host"] != campus.PORTAL else None
+                res = campus.secure_status(alias, host=custom_host) if custom_host else campus.secure_status(alias)
+                return self.reply({"message": res[1]})
+            if self.path == "/export":
+                return self.reply(export_report())
             if self.path == "/test-login":
                 with lock:
                     return self.reply(test_login(form))
@@ -514,7 +597,10 @@ class Panel(BaseHTTPRequestHandler):
             if self.path == "/install":
                 raise ValueError("macOS Beta 暂不支持原地自动更新，请从 GitHub Releases 下载新版。")
             if self.path == "/scan":
-                return self.reply(diagnostics.scan())
+                rows = diagnostics.scan()
+                last_scan.clear()
+                last_scan.update(rows)
+                return self.reply(rows)
             if self.path in ("/fix", "/auto-fix"):
                 if not fix_lock.acquire(blocking=False):
                     return self.reply({"error": "已有修复任务在运行，请稍候。"}, 409)
