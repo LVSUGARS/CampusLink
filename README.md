@@ -72,7 +72,7 @@ Select **EN** in the top bar or choose **Preferences → Language → English**.
 ### Windows 桌面端
 1. 前往 [Releases](https://github.com/LVSUGARS/CampusLink/releases) 下载 `CampusLink-Windows.zip` 解压至固定目录，双击 `CampusLink.exe`（免安装 Python）。
 2. 先在 Windows 中连接并保存目标校园/宿舍 Wi-Fi，确认系统位置权限允许读取 SSID。
-3. 打开「账号与网络」：按需选择校区档案、运营商与多个信任 Wi-Fi（可点「添加当前」一键收录），填写学号密码后点「测试自动登录」核验。
+3. 点击首页「开始配置」或打开「配置账号与网络」，选择校区、运营商和信任的 Wi-Fi，填写学号密码后点「测试自动登录」。浦口校区网页登录必须开启 HTTP 选项。HTTP 可能明文发送密码，请仅在可信校园网确认。只重连 Wi-Fi 时可留空账号密码，无需开启 HTTP。
 4. 在「偏好设置」开启开机自启与断线自动重连；在「断网修复 → 网速优化」可随时测速并优选低延迟 DNS。
 
 ### Android 手机端（`android/`）
