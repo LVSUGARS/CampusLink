@@ -83,7 +83,7 @@ Select **EN** in the top bar or choose **Preferences → Language → English**.
 - 每次提交至 `android/` 均由 [Android APK Build](https://github.com/LVSUGARS/CampusLink/actions/workflows/android-build.yml) 自动运行单元测试并编译 `CampusLink-Android-debug.apk`（可直接下载安装测试）与未签名 Release APK。
 
 ### macOS 桌面端（Beta，`macos/`）
-- **Beta 说明**：基于与 Windows 一致的 Dr.COM 认证内核与旗舰双语 UI，适配 macOS 登录钥匙串（Keychain）、`LaunchAgent` 登录自启、原生菜单栏图标（`rumps`）与 `IP_BOUND_IF` VPN 共存，通过 [macOS Beta Build](https://github.com/LVSUGARS/CampusLink/actions/workflows/macos-build.yml) 在 `macos-14` 自动跑通单元测试并打包 `CampusLink-macOS-arm64-beta.zip`。**目前尚未在真实 Mac 设备上完成实机校园网联调，标注为 Beta，欢迎有 Mac 的同学试用反馈。** 详细说明见 [macos/README.md](macos/README.md)。
+- **Beta 说明**：基于与 Windows 一致的 Dr.COM 认证内核与旗舰双语 UI，适配 macOS 登录钥匙串（Keychain）、`LaunchAgent` 登录自启、原生菜单栏图标（`rumps`）与 `IP_BOUND_IF` VPN 共存，通过 [macOS Beta Build](https://github.com/LVSUGARS/CampusLink/actions/workflows/macos-build.yml) 在 `macos-latest` 自动跑通单元测试并打包 `CampusLink-macOS-arm64-beta.zip`。**目前尚未在真实 Mac 设备上完成实机校园网联调，标注为 Beta，欢迎有 Mac 的同学试用反馈。** 详细说明见 [macos/README.md](macos/README.md)。
 
 ---
 

@@ -1,7 +1,7 @@
 # CampusLink for macOS (Beta)
 
 > [!WARNING]
-> **Beta 测试版说明**：本 macOS 版本基于与 Windows 相同的 Dr.COM 认证内核、旗舰双语 UI（`index.html`）与 macOS 原生系统能力（Keychain、LaunchAgent、`IP_BOUND_IF`、菜单栏）构建，已通过 GitHub Actions `macos-14` 自动化单元测试与 `.app` 打包验证，**但尚未在南京铁道职业技术学院校园网的真实 Mac 设备上完成实机联调**。欢迎有 Mac 的同学试用并通过 Issue 反馈日志与体验！
+> **Beta 测试版说明**：本 macOS 版本基于与 Windows 相同的 Dr.COM 认证内核、旗舰双语 UI（`index.html`）与 macOS 原生系统能力（Keychain、LaunchAgent、`IP_BOUND_IF`、菜单栏）构建，已通过 GitHub Actions `macos-latest` 自动化单元测试与 `.app` 打包验证，**但尚未在南京铁道职业技术学院校园网的真实 Mac 设备上完成实机联调**。欢迎有 Mac 的同学试用并通过 Issue 反馈日志与体验！
 
 ## 已实现功能（Beta）
 
