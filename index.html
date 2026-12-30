@@ -668,7 +668,7 @@
 
       const $ = id => document.getElementById(id);
       if (location.hash) {
-        sessionStorage.key = location.hash.slice(1);
+        sessionStorage.setItem("campuslink_panel_key", location.hash.slice(1));
         history.replaceState(null, "", "/");
       }
 
@@ -774,7 +774,7 @@
       async function api(name, body = {}) {
         const r = await fetch("/" + name, {
           method: "POST",
-          headers: { "X-Panel-Key": sessionStorage.key || "", "Content-Type": "application/json" },
+          headers: { "X-Panel-Key": sessionStorage.getItem("campuslink_panel_key") || "", "Content-Type": "application/json" },
           body: JSON.stringify(body)
         });
         const result = await r.json();
