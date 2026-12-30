@@ -1,0 +1,1 @@
+"""CampusLink macOS Beta package."""
