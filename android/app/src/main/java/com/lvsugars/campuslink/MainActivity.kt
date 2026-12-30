@@ -34,10 +34,12 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -312,7 +314,10 @@ private fun Overview(state: CampusUiState, dark: Boolean, navigate: (Page) -> Un
         OutlinedButton(onClick = { navigate(Page.Diagnostics) }, modifier = Modifier.fillMaxWidth()) { Text(ui("链路诊断")) }
     }
     Sheet("最近动态") {
-        state.events.take(3).forEach { RecentEvent(it) }
+        val recent = state.events.take(3)
+        recent.forEachIndexed { index, event ->
+            RecentEvent(event, latest = index == 0, last = index == recent.lastIndex)
+        }
         if (state.events.isEmpty()) Note("暂无运行记录")
         TextButton(onClick = { navigate(Page.History) }) { Text(ui("全部记录")) }
     }
@@ -374,19 +379,25 @@ private fun Detail(
 ) {
     var expanded by remember { mutableStateOf(false) }
     val colors = MaterialTheme.colorScheme
-    val tint = when (icon) {
-        Icons.Rounded.VerifiedUser -> colors.secondary
-        Icons.Rounded.AccountTree -> Color(0xFF438DF9)
-        Icons.Rounded.Public -> colors.tertiary
+    val dark = colors.surface.luminance() < .5f
+    val tint = when {
+        value == "未连接" || value == "检测失败" -> colors.error
+        value == "未认证" || value == "重定向至认证页" -> colors.tertiary
+        icon == Icons.Rounded.VerifiedUser -> if (good) colors.secondary else colors.onSurfaceVariant
+        icon == Icons.Rounded.AccountTree -> if (dark) Color(0xFFB297FF) else Color(0xFF7350D6)
+        icon == Icons.Rounded.Public -> if (dark) Color(0xFF3BDDED) else Color(0xFF007683)
         else -> colors.primary
     }
+    val shape = RoundedCornerShape(12.dp)
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-            .clickable(enabled = description.isNotEmpty()) { expanded = !expanded }.padding(vertical = 5.dp),
+        Modifier.fillMaxWidth().clip(shape)
+            .background(Brush.horizontalGradient(listOf(tint.copy(alpha = .12f), tint.copy(alpha = .04f))))
+            .border(1.dp, tint.copy(alpha = if (expanded) .55f else .2f), shape)
+            .clickable(enabled = description.isNotEmpty()) { expanded = !expanded }.padding(10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Icon(icon, null, Modifier.size(38.dp).background(tint.copy(alpha = .11f), RoundedCornerShape(12.dp)).padding(9.dp), tint)
+        Icon(icon, null, Modifier.size(32.dp).background(tint.copy(alpha = .12f), CircleShape).padding(6.dp), tint)
         Text(ui(name), Modifier.weight(1f), fontSize = 14.sp)
         if (signal != null) {
             Row(Modifier.height(14.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -396,7 +407,7 @@ private fun Detail(
                 }
             }
         }
-        Text(ui(value), modifier = Modifier.widthIn(max = 112.dp), color = if (good) colors.secondary else colors.onSurface, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        Text(ui(value), modifier = Modifier.widthIn(max = 112.dp), color = if (good) colors.secondary else tint, fontSize = 14.sp, fontWeight = FontWeight.Bold)
         if (description.isNotEmpty()) Icon(
             if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
             ui(if (expanded) "收起详情" else "展开详情"), Modifier.size(18.dp), colors.onSurfaceVariant
@@ -410,20 +421,37 @@ private fun Detail(
 }
 
 @Composable
-private fun RecentEvent(entry: EventEntry) {
+private fun RecentEvent(entry: EventEntry, latest: Boolean, last: Boolean) {
     val palette = MaterialTheme.colorScheme
-    val (icon, color) = when {
-        listOf("失败", "暂停", "异常", "拒绝", "断开", "未连接", "受限", "超时", "无法").any { it in entry.text } ->
-            Icons.Rounded.NetworkCheck to palette.tertiary
-        listOf("正常", "恢复", "已连接").any { it in entry.text } -> Icons.Rounded.Wifi to palette.secondary
-        "认证成功" in entry.text || "登录成功" in entry.text -> Icons.Rounded.VerifiedUser to palette.primary
-        else -> Icons.Rounded.History to palette.onSurfaceVariant
+    val (icon, color, category) = when {
+        listOf("失败", "暂停", "异常", "拒绝", "断开", "未连接", "受限", "超时", "无法", "未通过", "不通", "未认证").any { it in entry.text } ->
+            Triple(Icons.Rounded.NetworkCheck, palette.tertiary, "需要关注")
+        "认证成功" in entry.text || "登录成功" in entry.text || "正在登录" in entry.text ->
+            Triple(Icons.Rounded.VerifiedUser, palette.primary, "校园认证")
+        listOf("正常", "恢复", "已连接").any { it in entry.text } -> Triple(Icons.Rounded.Wifi, palette.secondary, "连接状态")
+        "检测" in entry.text || "探测" in entry.text -> Triple(Icons.Rounded.NetworkCheck, palette.onSurfaceVariant, "网络检测")
+        else -> Triple(Icons.Rounded.History, palette.onSurfaceVariant, "系统动态")
     }
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-        Icon(icon, null, Modifier.size(34.dp).background(color.copy(alpha = .1f), CircleShape).padding(8.dp), color)
-        Column {
-            Text(ui(entry.text), fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
-            Note(entry.time)
+    val shape = RoundedCornerShape(12.dp)
+    Box(Modifier.fillMaxWidth()) {
+        Canvas(Modifier.matchParentSize()) {
+            val x = 27.dp.toPx()
+            if (!latest) drawLine(palette.outlineVariant, Offset(x, -6.dp.toPx()), Offset(x, 6.dp.toPx()), 1.dp.toPx())
+            if (!last) drawLine(color.copy(alpha = .35f), Offset(x, 46.dp.toPx()), Offset(x, size.height + 6.dp.toPx()), 1.dp.toPx())
+        }
+        val highlight = if (latest) Modifier.background(color.copy(alpha = .08f), shape)
+            .border(1.dp, color.copy(alpha = .2f), shape) else Modifier
+        Row(highlight.padding(10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Icon(icon, null, Modifier.size(34.dp).background(color.copy(alpha = .12f), CircleShape)
+                .border(1.dp, color.copy(alpha = .3f), CircleShape).padding(8.dp), color)
+            Column {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(ui(category), Modifier.weight(1f), fontSize = 14.sp, fontWeight = FontWeight.Bold, color = color)
+                    Text(entry.time, fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = palette.onSurfaceVariant)
+                }
+                Text(ui(entry.text), color = palette.onSurfaceVariant, fontSize = 13.sp, lineHeight = 20.sp,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
         }
     }
 }
