@@ -222,6 +222,7 @@ def save(form):
         notify=bool(form.get("notify", True)),
         updates=bool(form.get("updates", True)),
         widget=bool(form.get("widget", True)),
+        widget_mode=str(form.get("widget_mode") or config.get("widget_mode") or "smart"),
     )
     HOME.mkdir(exist_ok=True)
     blob = win32crypt.CryptProtectData(json.dumps(data).encode(), APP, None, None, None, 1)
@@ -232,6 +233,7 @@ def save(form):
     config = data
     if tray:
         tray.set_widget_visible(data["widget"])
+        tray.set_widget_mode(data["widget_mode"])
     _clear_auth_pause()
     transient_errors = 0
     state.update(attempts=0, failure="")
@@ -851,6 +853,20 @@ def main():
                 except Exception:
                     pass
 
+        def on_widget_mode(mode):
+            with lock:
+                if not config:
+                    return
+                config["widget_mode"] = str(mode)
+                try:
+                    HOME.mkdir(exist_ok=True)
+                    blob = win32crypt.CryptProtectData(json.dumps(config).encode(), APP, None, None, None, 1)
+                    temp = CONFIG.with_suffix(".tmp")
+                    temp.write_bytes(blob)
+                    temp.replace(CONFIG)
+                except Exception:
+                    pass
+
         def shutdown():
             stop_event.set()
             wake.set()
@@ -867,6 +883,8 @@ def main():
             open_speed=lambda: webbrowser.open(url),
             widget_enabled=config.get("widget", True),
             on_widget_toggle=on_widget_toggle,
+            widget_mode=config.get("widget_mode", "smart"),
+            on_widget_mode=on_widget_mode,
         )
         tray.start()
         threading.Thread(target=monitoring.sample, args=(state, stop_event), daemon=True).start()

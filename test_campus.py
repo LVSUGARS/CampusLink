@@ -694,6 +694,12 @@ ECN Capability                      : enabled
         self.assertIn("NTY", pill)
         self.assertIn("14ms", pill)
 
+        for mode in tray.WIDGET_MODES:
+            t_obj.widget_mode = mode
+            top, bot = t_obj._band_lines()
+            self.assertTrue(top)
+        t_obj.widget_mode = "smart"
+
         snap["route"] = dict(vpn=True)
         t_obj._poll_live_info()
         self.assertEqual(t_obj.tone, "vpn")
