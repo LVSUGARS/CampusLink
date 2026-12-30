@@ -665,6 +665,91 @@
     .fxPreviewBtns { display:flex; flex-wrap:wrap; gap:8px }
     .fxPreviewBtns button { font-size:12px; padding:6px 12px; border-radius:10px }
 
+    /* First-Run Guided Setup Wizard */
+    #setupWizard {
+      position:fixed; inset:0; z-index:35; display:grid; place-items:center; padding:18px; overflow:auto;
+      background:
+        radial-gradient(ellipse 68% 52% at 50% 18%,color-mix(in srgb,var(--accent) 20%,transparent),transparent 70%),
+        color-mix(in srgb,var(--canvas) 84%,transparent);
+      backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px);
+    }
+    [data-theme=dark] #setupWizard {
+      background:
+        radial-gradient(ellipse 66% 52% at 50% 18%,rgba(42,165,255,.22),transparent 70%),
+        rgba(6,13,26,.86);
+    }
+    .wizCard {
+      width:min(700px,100%); max-height:min(90vh,780px); display:flex; flex-direction:column;
+      background:var(--paper); border-radius:24px; overflow:hidden;
+      box-shadow:0 28px 72px -18px rgba(10,28,58,.36),0 0 0 1px color-mix(in srgb,var(--accent) 22%,var(--line));
+    }
+    [data-theme=dark] .wizCard {
+      box-shadow:0 32px 84px -18px rgba(0,0,0,.84),0 0 0 1px rgba(99,202,255,.24),inset 0 1px 0 rgba(255,255,255,.12);
+    }
+    .wizHeader {
+      padding:22px 26px 18px; border-bottom:1px solid var(--line);
+      background:linear-gradient(155deg,color-mix(in srgb,var(--sky) 36%,var(--paper)),var(--paper) 64%);
+    }
+    .wizTop { display:flex; align-items:center; justify-content:space-between; gap:12px }
+    .wizBrand { display:flex; align-items:center; gap:10px; font-weight:700; font-size:17px }
+    .wizBrand svg { width:30px; height:30px }
+    .wizStepper { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; margin-top:16px }
+    .wizStep {
+      display:flex; align-items:center; gap:8px; padding:7px 10px; border-radius:11px; font-size:12px; font-weight:600;
+      color:var(--hint); background:color-mix(in srgb,var(--canvas) 75%,transparent); border:1px solid transparent;
+      transition:color .22s, background .22s, border-color .22s, transform .22s;
+    }
+    .wizStep i {
+      width:20px; height:20px; border-radius:50%; display:grid; place-items:center; font-style:normal; font-size:11px; flex:none;
+      background:color-mix(in srgb,var(--line) 80%,transparent); color:var(--soft); transition:background .22s, color .22s;
+    }
+    .wizStep.is-active { color:var(--accent); background:var(--tint); border-color:color-mix(in srgb,var(--accent) 36%,transparent) }
+    .wizStep.is-active i { background:var(--accent); color:white }
+    .wizStep.is-done { color:var(--ok) }
+    .wizStep.is-done i { background:var(--ok); color:white }
+    .wizBody { padding:22px 26px; overflow:auto; flex:1 }
+    .wizPane h2 { font-size:20px; margin-bottom:6px }
+    .wizPane > p { font-size:13px; margin-top:0; margin-bottom:16px }
+    .wizCards { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin-bottom:16px }
+    .wizCards.cols2 { grid-template-columns:repeat(2,minmax(0,1fr)) }
+    .wizChoice {
+      display:flex; flex-direction:column; align-items:flex-start; gap:5px; padding:14px; border-radius:14px; text-align:left;
+      border:1.5px solid var(--line); background:color-mix(in srgb,var(--canvas) 75%,var(--paper));
+      transition:border-color .2s, background .2s, transform .2s, box-shadow .2s;
+    }
+    .wizChoice:hover { border-color:color-mix(in srgb,var(--accent) 55%,var(--line)); transform:translateY(-2px); color:var(--text) }
+    .wizChoice[aria-pressed=true] {
+      border-color:var(--accent); background:color-mix(in srgb,var(--accent) 10%,var(--paper));
+      box-shadow:0 8px 22px -12px color-mix(in srgb,var(--accent) 55%,transparent);
+    }
+    .wizChoice b { font-size:14px; color:var(--text) }
+    .wizChoice small { font-size:12px; color:var(--hint); line-height:1.45; font-weight:400 }
+    .wizHintBox {
+      display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;
+      padding:12px 15px; border-radius:13px; margin-bottom:14px; font-size:13px;
+      background:color-mix(in srgb,var(--accent) 8%,var(--paper)); border:1px solid color-mix(in srgb,var(--accent) 26%,var(--line));
+    }
+    .wizSummary { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin:14px 0 }
+    .wizSummary div {
+      padding:12px 14px; border-radius:13px; border:1px solid var(--line);
+      background:color-mix(in srgb,var(--canvas) 76%,var(--paper));
+    }
+    .wizSummary small { display:block; font-size:11px; margin-bottom:3px }
+    .wizSummary b { font-size:14px; color:var(--text); overflow-wrap:anywhere }
+    #wizTestLog { margin-top:12px; padding:12px 15px; border-radius:12px; border-left:4px solid var(--accent); background:color-mix(in srgb,var(--accent) 8%,var(--paper)); font-size:13px }
+    #wizTestLog[data-tone=ok] { border-color:var(--ok); background:color-mix(in srgb,var(--ok) 10%,var(--paper)) }
+    #wizTestLog[data-tone=warn] { border-color:var(--warn); background:color-mix(in srgb,var(--warn) 10%,var(--paper)) }
+    #wizTestLog[data-tone=danger] { border-color:var(--bad); background:color-mix(in srgb,var(--bad) 10%,var(--paper)) }
+    .wizFooter {
+      display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;
+      padding:16px 26px; border-top:1px solid var(--line); background:color-mix(in srgb,var(--canvas) 55%,var(--paper));
+    }
+    @media(max-width:680px) {
+      .wizStepper { grid-template-columns:repeat(2,minmax(0,1fr)) }
+      .wizCards,.wizSummary { grid-template-columns:minmax(0,1fr) }
+      .wizHeader,.wizBody,.wizFooter { padding-inline:16px }
+    }
+
     @media(prefers-reduced-motion:no-preference) {
       @keyframes rotate { to { transform:rotate(360deg) } }
       @keyframes rotateRev { to { transform:rotate(-360deg) } }
@@ -691,6 +776,83 @@
       @keyframes switchSweep { 0% { box-shadow:0 0 0 0 color-mix(in srgb,var(--accent) 60%,transparent); transform:scale(1) } 40% { box-shadow:0 0 0 10px color-mix(in srgb,var(--accent) 22%,transparent); transform:scale(1.03) } 100% { box-shadow:0 0 0 0 transparent; transform:scale(1) } }
       @keyframes nodeCascade { 0% { transform:translateY(0); box-shadow:0 0 0 0 transparent } 45% { transform:translateY(-3px); border-color:var(--tone); box-shadow:0 10px 26px -10px color-mix(in srgb,var(--tone) 62%,transparent),0 0 0 2px color-mix(in srgb,var(--tone) 32%,transparent) } 100% { transform:translateY(0); box-shadow:0 0 0 0 transparent } }
       @keyframes alertPulse { 0% { opacity:.9; transform:scale(1) } 100% { opacity:0; transform:scale(2.15) } }
+      @keyframes guardianPing { 0% { box-shadow:0 0 0 0 color-mix(in srgb,currentColor 60%,transparent) } 70% { box-shadow:0 0 0 7px transparent } 100% { box-shadow:0 0 0 0 transparent } }
+      @keyframes chipPop { 0% { opacity:0; transform:scale(.78) translateY(4px) } 65% { transform:scale(1.05) } 100% { opacity:1; transform:none } }
+      @keyframes barRise { from { transform:scaleY(.2); opacity:.3 } to { transform:scaleY(1); opacity:1 } }
+      @keyframes liveDotPulse { 0%,100% { opacity:.22; r:7 } 50% { opacity:.06; r:12 } }
+      @keyframes diagItemIn { from { opacity:0; transform:translateY(10px) scale(.985) } to { opacity:1; transform:none } }
+      @keyframes dnsGrow { from { transform:scaleX(0) } to { transform:scaleX(1) } }
+      @keyframes bestGlow { 0%,100% { box-shadow:0 0 0 0 color-mix(in srgb,var(--ok) 26%,transparent) } 50% { box-shadow:0 0 18px -4px color-mix(in srgb,var(--ok) 38%,transparent) } }
+      @keyframes wizOpen { from { opacity:0; transform:scale(.95) translateY(14px) } to { opacity:1; transform:none } }
+      @keyframes wizStepIn { from { opacity:0; transform:translateX(18px) } to { opacity:1; transform:none } }
+      @keyframes wizStepBack { from { opacity:0; transform:translateX(-18px) } to { opacity:1; transform:none } }
+      @keyframes modalSpring { from { opacity:0; transform:scale(.94) translateY(10px) } to { opacity:1; transform:none } }
+      @keyframes toastBounce { 0% { opacity:0; transform:translateY(14px) scale(.94) } 70% { transform:translateY(-2px) scale(1.01) } 100% { opacity:1; transform:none } }
+      @keyframes iconNudge { 0%,100% { transform:none } 45% { transform:scale(1.14) rotate(-5deg) } }
+
+      /* All-Component Foreground Micro-Animations */
+      .brand svg { transition:transform .32s cubic-bezier(.34,1.56,.64,1) }
+      .brand:hover svg { transform:rotate(-8deg) scale(1.06) }
+      nav button { transition:background .18s, color .18s, transform .18s, box-shadow .18s }
+      nav button svg { transition:transform .24s cubic-bezier(.34,1.56,.64,1) }
+      nav button:hover svg { transform:scale(1.12) translateX(1px) }
+      nav button[aria-current=page] svg { animation:iconNudge .38s ease-out }
+      .guardian[data-active=true]::after { animation:guardianPing 2.4s ease-out infinite }
+      article { transition:box-shadow .24s ease, border-color .24s ease, transform .24s ease }
+      article:hover { box-shadow:var(--shadow-hover) }
+      .primary,.secondary,.danger,.chipBtn,.icon { transition:background .18s, color .18s, border-color .18s, transform .18s cubic-bezier(.22,1,.36,1), box-shadow .22s, filter .18s }
+      .primary:hover:enabled { transform:translateY(-1.5px); box-shadow:0 8px 18px -6px #1458bc99 }
+      .secondary:hover:enabled,.icon:hover:enabled { transform:translateY(-1px) }
+      .switch { transition:background .22s ease, box-shadow .22s ease }
+      .switch::before { transition:transform .26s cubic-bezier(.34,1.56,.64,1), box-shadow .2s }
+      .segments button { transition:background .2s, color .2s, box-shadow .2s, transform .16s }
+      .wifiChip { animation:chipPop .28s cubic-bezier(.22,1,.36,1) }
+      .path button .nodeIcon svg { transition:transform .26s cubic-bezier(.34,1.56,.64,1) }
+      .path button:hover .nodeIcon svg { transform:scale(1.15) rotate(-6deg) }
+      .path button::after {
+        content:""; position:absolute; inset:0; pointer-events:none; opacity:0;
+        background:linear-gradient(120deg,transparent 25%,color-mix(in srgb,var(--tone) 16%,white) 50%,transparent 75%);
+        transform:translateX(-110%); transition:transform .55s ease, opacity .25s;
+      }
+      .path button:hover::after { opacity:.55; transform:translateX(110%) }
+      .signal i { transform-origin:bottom; animation:barRise .36s cubic-bezier(.22,1,.36,1) backwards }
+      .signal i:nth-child(2) { animation-delay:.06s }
+      .signal i:nth-child(3) { animation-delay:.12s }
+      .signal i:nth-child(4) { animation-delay:.18s }
+      .liveDotHalo { animation:liveDotPulse 2.1s ease-in-out infinite }
+      .rates>div { transition:opacity .18s, border-color .18s, transform .2s cubic-bezier(.22,1,.36,1), box-shadow .2s }
+      .rates>div:hover { transform:translateY(-2px); box-shadow:0 8px 18px -12px color-mix(in srgb,var(--accent) 45%,transparent) }
+      #recentList .entry,#eventList .entry,#outageList .entry { transition:background .18s, transform .18s; animation:diagItemIn .32s cubic-bezier(.22,1,.36,1) backwards }
+      #recentList .entry:nth-child(2),#eventList .entry:nth-child(2) { animation-delay:.05s }
+      #recentList .entry:nth-child(3),#eventList .entry:nth-child(3) { animation-delay:.1s }
+      #recentList .entry:hover { transform:translateX(3px) }
+      #recentList .entry:first-child .eventIcon { animation:guardianPing 2.8s ease-out infinite }
+      .stats div { transition:transform .22s cubic-bezier(.22,1,.36,1), border-color .22s, box-shadow .22s; animation:diagItemIn .36s cubic-bezier(.22,1,.36,1) backwards }
+      .stats div:nth-child(2) { animation-delay:.06s }
+      .stats div:nth-child(3) { animation-delay:.12s }
+      .stats div:hover { transform:translateY(-3px); border-color:color-mix(in srgb,var(--accent) 42%,var(--line)); box-shadow:0 10px 24px -14px color-mix(in srgb,var(--accent) 40%,transparent) }
+      #ring { transition:transform .3s cubic-bezier(.34,1.56,.64,1) }
+      .diagBar i { transition:background .3s ease, box-shadow .3s ease, transform .3s cubic-bezier(.34,1.56,.64,1) }
+      .diagBar i[data-level=ok],.diagBar i[data-level=warn],.diagBar i[data-level=info] { transform:scaleY(1.18) }
+      #diagnosis .item { animation:diagItemIn .34s cubic-bezier(.22,1,.36,1) backwards; transition:border-color .2s, transform .2s, box-shadow .2s }
+      #diagnosis .item:nth-child(2n) { animation-delay:.05s }
+      #diagnosis .item:nth-child(n+3) { animation-delay:.09s }
+      #diagnosis .item:nth-child(n+5) { animation-delay:.13s }
+      #diagnosis .item:nth-child(n+7) { animation-delay:.17s }
+      #diagnosis .item:hover { transform:translateY(-2px); box-shadow:0 10px 24px -14px color-mix(in srgb,var(--tone) 38%,transparent) }
+      .optCard { transition:transform .22s, border-color .22s, box-shadow .22s }
+      .optCard:hover { transform:translateY(-2px); box-shadow:0 10px 24px -14px color-mix(in srgb,var(--accent) 32%,transparent) }
+      .dnsRow { animation:diagItemIn .34s cubic-bezier(.22,1,.36,1) backwards; transition:transform .2s, border-color .2s, box-shadow .2s }
+      .dnsRow:nth-child(2) { animation-delay:.05s }
+      .dnsRow:nth-child(3) { animation-delay:.1s }
+      .dnsRow:nth-child(4) { animation-delay:.15s }
+      .dnsRow:nth-child(5) { animation-delay:.2s }
+      .dnsRow:hover { transform:translateX(3px) }
+      .dnsRow.is-best { animation:diagItemIn .34s cubic-bezier(.22,1,.36,1) backwards, bestGlow 3.2s ease-in-out 1s infinite }
+      .dnsFill { transform-origin:left center; animation:dnsGrow .52s cubic-bezier(.22,1,.36,1) backwards }
+      #setupWizard:not([hidden]) .wizCard { animation:wizOpen .36s cubic-bezier(.22,1,.36,1) }
+      .wizPane.is-forward { animation:wizStepIn .28s cubic-bezier(.22,1,.36,1) }
+      .wizPane.is-back { animation:wizStepBack .28s cubic-bezier(.22,1,.36,1) }
 
       #launchSplash .splashOrbit { animation:rotate 8s linear infinite }
       #launchSplash .splashPath { stroke-dasharray:100; stroke-dashoffset:100; animation:splashDraw .58s cubic-bezier(.22,1,.36,1) forwards }
@@ -749,7 +911,9 @@
       #fxBanner:not([hidden]) { animation:bannerIn .3s cubic-bezier(.22,1,.36,1) }
       #signalArc { transition:stroke-dashoffset .55s ease-out }
       #checkBtn:disabled svg,#repairBtn:disabled svg { animation:rotate 1.8s linear infinite }
-      dialog[open],#toastRegion div,.save { animation:rise .18s ease-out }
+      dialog[open] { animation:modalSpring .24s cubic-bezier(.22,1,.36,1) }
+      #toastRegion div { animation:toastBounce .3s cubic-bezier(.22,1,.36,1) }
+      .save { animation:rise .22s cubic-bezier(.22,1,.36,1) }
       .link svg { transition:transform .16s }
     }
     @media(prefers-reduced-motion:reduce) { * { transition:none!important } }
@@ -779,6 +943,139 @@
         <span>守护进程</span><span>链路检测</span><span>面板就绪</span>
       </div>
       <div class="splashBar"><i></i></div>
+    </div>
+  </div>
+  <div id="setupWizard" hidden role="dialog" aria-modal="true" aria-labelledby="wizHeading">
+    <div class="wizCard">
+      <div class="wizHeader">
+        <div class="wizTop">
+          <div class="wizBrand">
+            <svg viewBox="0 0 40 40" fill="none" stroke-width="6.2" stroke-linecap="round" aria-hidden="true">
+              <path d="M13 20 23 10a7 7 0 1 1 10 10l-5 5" stroke="#3dd6fa"/>
+              <path d="M27 20 17 30A7 7 0 1 1 7 20l5-5" stroke="#2668ff"/>
+            </svg>
+            <span id="wizHeading">CampusLink 首次配置向导</span>
+          </div>
+          <button type="button" id="wizSkipBtn" class="link">稍后配置</button>
+        </div>
+        <div class="wizStepper" id="wizStepper">
+          <div class="wizStep is-active" data-step="0"><i>1</i><span>校区与网络</span></div>
+          <div class="wizStep" data-step="1"><i>2</i><span>运营商与账号</span></div>
+          <div class="wizStep" data-step="2"><i>3</i><span>守护与任务栏</span></div>
+          <div class="wizStep" data-step="3"><i>4</i><span>验证并启用</span></div>
+        </div>
+      </div>
+      <div class="wizBody">
+        <div class="wizPane" id="wizStep0">
+          <h2>第 1 步 · 选择校区与信任 Wi-Fi</h2>
+          <p>告诉 CampusLink 你所在的校区以及允许自动重连和认证的 Wi-Fi。程序绝不会在陌生热点或咖啡厅 Wi-Fi 提交你的校园账号。</p>
+          <div class="wizCards" id="wizCampusCards">
+            <button type="button" class="wizChoice" data-wcampus="njts-pukou" aria-pressed="true">
+              <b>浦口校区（默认）</b>
+              <small>南京铁道职院浦口教学区 NTY 与宿舍运营商网段，自带认证页特征防钓鱼校验。</small>
+            </button>
+            <button type="button" class="wizChoice" data-wcampus="njts-general" aria-pressed="false">
+              <b>多校区通用</b>
+              <small>适配其他分校区或同款 Dr.COM 认证网关，支持手动填写校内认证 IP。</small>
+            </button>
+            <button type="button" class="wizChoice" data-wcampus="custom-drcom" aria-pressed="false">
+              <b>自定义校园网关</b>
+              <small>面向其他高校 Dr.COM 网关，可自定义私网网关地址与运营商后缀。</small>
+            </button>
+          </div>
+          <div id="wizCustomGateway" class="fields" hidden style="margin-bottom:14px">
+            <div><label for="wizPortalHost">认证网关地址</label><input id="wizPortalHost" maxlength="120" placeholder="192.168.138.198 或校内域名"></div>
+            <div><label for="wizCustomSuffix">自定义运营商后缀（选填）</label><input id="wizCustomSuffix" maxlength="32" placeholder="如 @telecom，留空自动适配"></div>
+          </div>
+          <div class="wizHintBox">
+            <span id="wizCurrentWifiText">正在读取当前连接的 Wi-Fi…</span>
+            <button type="button" id="wizAddCurBtn" class="secondary">一键添加当前 Wi-Fi</button>
+          </div>
+          <div class="fields">
+            <label class="checkCard"><input type="checkbox" id="wizSchool" checked><span><b>教学区 · NTY</b><small>在教学区 Wi-Fi 上自动认证</small></span></label>
+            <div>
+              <label for="wizDormInput">宿舍 / 实验室 Wi-Fi（可填多个）</label>
+              <div class="wifiAddRow">
+                <input id="wizDormInput" maxlength="160" placeholder="如 Dorm-5G, Dorm-2.4G">
+                <button type="button" id="wizAddDormBtn" class="secondary">添加</button>
+              </div>
+            </div>
+          </div>
+          <div id="wizDormChips" class="wifiChips"></div>
+        </div>
+
+        <div class="wizPane" id="wizStep1" hidden>
+          <h2>第 2 步 · 绑定运营商与校园账号</h2>
+          <p>选择你的校园宽带运营商并输入学号与密码；若只想自动重连 Wi-Fi 而不在后台登录网页，可将学号与密码全部留空。</p>
+          <div class="wizCards cols2" id="wizCarrierCards">
+            <button type="button" class="wizChoice" data-wcarrier="联通" aria-pressed="true"><b>中国联通</b><small>自动匹配联通校园宽带后缀</small></button>
+            <button type="button" class="wizChoice" data-wcarrier="移动" aria-pressed="false"><b>中国移动</b><small>自动匹配移动校园宽带后缀</small></button>
+            <button type="button" class="wizChoice" data-wcarrier="电信" id="wizTelecomCard" aria-pressed="false" hidden><b>中国电信</b><small>适用于多校区或自定义网关</small></button>
+            <button type="button" class="wizChoice" data-wcarrier="校园网" aria-pressed="false"><b>普通校园网</b><small>无运营商后缀的纯校内账号</small></button>
+          </div>
+          <div class="fields">
+            <div>
+              <label for="wizUser">学号（纯学号，无需 @ 后缀）</label>
+              <input id="wizUser" maxlength="80" autocomplete="username" placeholder="例如 2024xxxxxx">
+              <p id="wizUserErr" class="error" hidden></p>
+            </div>
+            <div>
+              <label for="wizPass">校园网密码</label>
+              <div class="password">
+                <input id="wizPass" type="password" maxlength="256" autocomplete="new-password" placeholder="请输入校园网密码">
+                <button type="button" id="wizTogglePass" class="link">显示</button>
+              </div>
+            </div>
+          </div>
+          <div class="wizHintBox" style="margin-top:16px">
+            <span>安全承诺：密码仅由 Windows DPAPI / macOS Keychain 在本机硬件级加密保存，绝不上传至任何服务器。</span>
+          </div>
+        </div>
+
+        <div class="wizPane" id="wizStep2" hidden>
+          <h2>第 3 步 · 守护习惯与任务栏显示</h2>
+          <p>按你的日常使用习惯配置自动守护，以及直接嵌入 Windows 任务栏右侧的实时状态块。</p>
+          <div class="row">
+            <div><b>开机后静默自启</b><p>登录系统后自动驻留托盘并守护校园网，不打扰桌面。</p></div>
+            <button type="button" id="wizSwStartup" class="switch" role="switch" aria-checked="true" aria-label="开机后静默自启"></button>
+          </div>
+          <div class="row">
+            <div><b>断线与唤醒后自动重连</b><p>合盖唤醒、切换教学楼/宿舍 Wi-Fi 后毫秒级恢复认证。</p></div>
+            <button type="button" id="wizSwAuto" class="switch" role="switch" aria-checked="true" aria-label="断线与唤醒后自动重连"></button>
+          </div>
+          <div class="row">
+            <div><b>在任务栏右侧显示实时状态栏</b><p>紧贴系统托盘旁显示实时网速、信号与延迟（左键开面板，中键切模式）。</p></div>
+            <button type="button" id="wizSwWidget" class="switch" role="switch" aria-checked="true" aria-label="在任务栏右侧显示实时状态栏"></button>
+          </div>
+          <div class="row">
+            <div><b>任务栏显示模式</b><p>可随时在中键点击或右键菜单中切换。</p></div>
+            <div class="segments" id="wizWmodeGroup">
+              <button type="button" data-wiz-wmode="smart" aria-pressed="true">智能综合</button>
+              <button type="button" data-wiz-wmode="speed" aria-pressed="false">实时网速</button>
+              <button type="button" data-wiz-wmode="signal" aria-pressed="false">信号延迟</button>
+              <button type="button" data-wiz-wmode="compact" aria-pressed="false">精简状态</button>
+            </div>
+          </div>
+          <div class="row">
+            <div><b>允许校内 HTTP 兜底登录</b><p>仅在学校认证页 HTTPS 证书校验失败时开启；默认关闭优先走 HTTPS。</p></div>
+            <button type="button" id="wizSwHttp" class="switch" role="switch" aria-checked="false" aria-label="允许校内 HTTP 兜底登录"></button>
+          </div>
+        </div>
+
+        <div class="wizPane" id="wizStep3" hidden>
+          <h2>第 4 步 · 确认配置并完成启用</h2>
+          <p>核对以下配置摘要。点击下方「保存并立即验证」后，CampusLink 将加密保存设置并检测校园网连通状态。</p>
+          <div class="wizSummary" id="wizSummary"></div>
+          <p id="wizTestLog" role="status" hidden></p>
+        </div>
+      </div>
+      <div class="wizFooter">
+        <button type="button" id="wizPrevBtn" class="secondary" hidden>上一步</button>
+        <div class="actions" style="margin-left:auto">
+          <button type="button" id="wizSaveOnlyBtn" class="secondary" hidden>仅保存并进入面板</button>
+          <button type="button" id="wizNextBtn" class="primary">下一步</button>
+        </div>
+      </div>
     </div>
   </div>
   <aside id="sidebar">
@@ -1035,7 +1332,7 @@
     </section>
     <section id="panel-settings" class="settingsPage" hidden>
       <article>
-        <div class="between"><h2>校园账号</h2><span id="credStatusTag"></span></div>
+        <div class="between"><h2>校园账号</h2><div class="actions"><button type="button" id="openWizardSettingsBtn" class="secondary">配置引导向导</button><span id="credStatusTag"></span></div></div>
         <p>选择校区档案与已绑定的运营商。学号和密码都留空时，仅重连 Wi-Fi。</p>
         <div class="campusBox">
           <div class="between">
@@ -1132,8 +1429,9 @@
           </div>
         </div>
         <div class="row">
-          <div><b>动效预览</b><p>仅在前台打开页面时播放，切入后台自动暂停零开销。</p></div>
+          <div><b>动效预览与配置向导</b><p>仅在前台打开页面时播放，切入后台自动暂停零开销。</p></div>
           <div class="fxPreviewBtns" id="fxPreviewBtns">
+            <button type="button" class="secondary" id="openWizardPrefBtn">配置向导</button>
             <button type="button" class="secondary" data-preview="splash">开屏动画</button>
             <button type="button" class="secondary" data-preview="connected">认证成功</button>
             <button type="button" class="secondary" data-preview="working">重连雷达</button>
@@ -1290,6 +1588,7 @@
       let splashActive = false;
       let splashStartedAt = 0;
       let splashFinished = false;
+      let wizardAutoChecked = false;
       let fxTimer = null;
       let bannerTimer = null;
       let prevAnim = null;
@@ -1384,7 +1683,10 @@
             el.hidden = true;
             el.classList.remove("is-leaving");
             splashActive = false;
-            if (prevAnim?.state === "ok" && canAnimate()) {
+            if (!wizardAutoChecked && data && !(data.settings?.names?.length)) {
+              wizardAutoChecked = true;
+              openSetupWizard();
+            } else if (prevAnim?.state === "ok" && canAnimate()) {
               triggerHeroFx("ready");
             }
           }, 420);
@@ -1927,6 +2229,10 @@
           $("offline").hidden = true;
           render(data);
           dismissLaunchSplash();
+          if (!splashActive && !wizardAutoChecked && !(data.settings?.names?.length)) {
+            wizardAutoChecked = true;
+            openSetupWizard();
+          }
         } catch {
           dismissLaunchSplash();
           $("offline").hidden = false;
@@ -2124,7 +2430,7 @@
         const topLabel = speedParts(maxKb).join(" ");
         const midLabel = speedParts(maxKb / 2).join(" ");
         const marker = ([x,y], color) => `
-          <circle cx="${x}" cy="${y}" r="8" fill="${color}" opacity=".16"/>
+          <circle class="liveDotHalo" cx="${x}" cy="${y}" r="8" fill="${color}" opacity=".18"/>
           <circle cx="${x}" cy="${y}" r="4" fill="${color}" stroke="var(--paper)" stroke-width="1.6"/>`;
 
         let hoverSvg = "";
@@ -2810,6 +3116,261 @@
         } catch (e) { toast(e.message); }
       }
       $("exitBtn").onclick = $("footerExitBtn").onclick = confirmExit;
+
+      /* ===================================================================
+         First-Run 4-Step Guided Setup Wizard
+         =================================================================== */
+      let wizStep = 0;
+      let wizCampus = "njts-pukou";
+      let wizCarrier = "联通";
+      let wizDorms = [];
+      let wizWmode = "smart";
+
+      function wizRenderDorms() {
+        const box = $("wizDormChips");
+        box.replaceChildren(...wizDorms.map(ssid => {
+          const chip = element("span", null, "wifiChip");
+          const name = document.createElement("span");
+          name.setAttribute("translate", "no");
+          name.textContent = ssid;
+          const del = document.createElement("button");
+          del.type = "button";
+          del.textContent = "×";
+          label(del, "移除", "aria-label");
+          del.onclick = () => { wizDorms = wizDorms.filter(x => x !== ssid); wizRenderDorms(); };
+          chip.append(name, del);
+          return chip;
+        }));
+      }
+      function wizAddDorms(rawList) {
+        let added = 0;
+        for (const item of rawList) {
+          const clean = String(item || "").trim();
+          if (!clean || clean === "NTY" || wizDorms.includes(clean)) continue;
+          if (clean.length > 32) { toast("Wi-Fi 名称最多 32 个字符"); continue; }
+          if (wizDorms.length >= 11) { toast("最多添加 12 个信任 Wi-Fi"); break; }
+          wizDorms.push(clean);
+          added++;
+        }
+        if (added) wizRenderDorms();
+        return added;
+      }
+      function wizSyncCampusCards() {
+        all("#wizCampusCards button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.wcampus === wizCampus)));
+        $("wizCustomGateway").hidden = wizCampus === "njts-pukou";
+        const allowTelecom = wizCampus !== "njts-pukou";
+        $("wizTelecomCard").hidden = !allowTelecom;
+        if (!allowTelecom && wizCarrier === "电信") wizCarrier = "联通";
+        all("#wizCarrierCards button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.wcarrier === wizCarrier)));
+      }
+      function wizCollect() {
+        const mergedDorms = [...wizDorms];
+        for (const extra of parseDormInput($("wizDormInput").value)) {
+          if (extra !== "NTY" && !mergedDorms.includes(extra)) mergedDorms.push(extra);
+        }
+        return {
+          user: $("wizUser").value.trim(),
+          password: $("wizPass").value,
+          carrier: wizCarrier,
+          campus_id: wizCampus,
+          portal_host: $("wizPortalHost").value.trim(),
+          custom_suffix: $("wizCustomSuffix").value.trim(),
+          dorms: mergedDorms,
+          dorm: mergedDorms[0] || "",
+          school: $("wizSchool").checked,
+          auto: getSwitch("wizSwAuto"),
+          startup: getSwitch("wizSwStartup"),
+          heal: true,
+          notify: true,
+          updates: true,
+          widget: getSwitch("wizSwWidget"),
+          widget_mode: wizWmode,
+          allow_http: getSwitch("wizSwHttp"),
+        };
+      }
+      function wizBuildSummary() {
+        const cfg = wizCollect();
+        const campusNames = { "njts-pukou": "浦口校区（默认）", "njts-general": "多校区通用", "custom-drcom": "自定义校园网关" };
+        const carrierNames = { 联通: "中国联通", 移动: "中国移动", 电信: "中国电信", 校园网: "普通校园网" };
+        const modeNames = { smart: "智能综合", speed: "实时网速", signal: "信号延迟", compact: "精简状态" };
+        const wifis = [...(cfg.school ? ["NTY"] : []), ...cfg.dorms];
+        const hasSavedAccount = !!(data?.settings?.user && cfg.user === data.settings.user);
+        const rows = [
+          ["校区档案", campusNames[cfg.campus_id] || cfg.campus_id],
+          ["信任 Wi-Fi", wifis.length ? wifis.join("、") : "未选择"],
+          ["绑定运营商", carrierNames[cfg.carrier] || cfg.carrier],
+          ["校园账号", cfg.user ? (cfg.password || hasSavedAccount ? cfg.user : cfg.user + "（未填密码）") : "仅重连 Wi-Fi 模式"],
+          ["自动守护", [cfg.startup ? "开机自启" : "手动启动", cfg.auto ? "断线自动重连" : "手动重连"].join(" · ")],
+          ["任务栏状态栏", cfg.widget ? `已开启 · ${t(modeNames[cfg.widget_mode] || "智能综合")}` : "已关闭"],
+        ];
+        $("wizSummary").replaceChildren(...rows.map(([k, v]) => {
+          const box = element("div");
+          box.append(element("small", k), element("b", v));
+          return box;
+        }));
+      }
+      function wizGo(next, dir = 1) {
+        if (next === 1) {
+          const extra = parseDormInput($("wizDormInput").value);
+          if (extra.length) { wizAddDorms(extra); $("wizDormInput").value = ""; }
+          if (!$("wizSchool").checked && !wizDorms.length) {
+            toast("请至少勾选教学区 NTY 或添加一个宿舍 Wi-Fi");
+            return;
+          }
+        }
+        if (next === 2) {
+          const u = $("wizUser").value.trim(), p = $("wizPass").value;
+          const keepSaved = !!(data?.settings?.user && u === data.settings.user);
+          if (u.includes("@")) {
+            $("wizUserErr").hidden = false;
+            label($("wizUserErr"), "无需填写 @ 后缀，程序会按运营商自动适配。");
+            return;
+          }
+          if (u && !p && !keepSaved) {
+            toast("请填写校园网密码，或将学号和密码均留空以使用仅重连模式");
+            $("wizPass").focus();
+            return;
+          }
+          if (!u && p) {
+            toast("请填写学号，或将两项均留空");
+            $("wizUser").focus();
+            return;
+          }
+        }
+        wizStep = Math.max(0, Math.min(3, next));
+        for (let i = 0; i < 4; i++) {
+          const pane = $("wizStep" + i);
+          pane.hidden = i !== wizStep;
+          pane.classList.remove("is-forward", "is-back");
+          if (i === wizStep && canAnimate()) {
+            void pane.offsetWidth;
+            pane.classList.add(dir >= 0 ? "is-forward" : "is-back");
+          }
+        }
+        all("#wizStepper .wizStep").forEach((el, i) => {
+          el.classList.toggle("is-active", i === wizStep);
+          el.classList.toggle("is-done", i < wizStep);
+          el.querySelector("i").textContent = i < wizStep ? "✓" : String(i + 1);
+        });
+        $("wizPrevBtn").hidden = wizStep === 0;
+        $("wizSaveOnlyBtn").hidden = wizStep !== 3;
+        label($("wizNextBtn"), wizStep === 3 ? "保存并立即验证" : "下一步");
+        if (wizStep === 3) {
+          $("wizTestLog").hidden = true;
+          wizBuildSummary();
+        }
+      }
+      function openSetupWizard() {
+        const s = data?.settings || {};
+        wizCampus = s.campus_id || data?.campus_profile?.id || "njts-pukou";
+        wizCarrier = s.carrier || "联通";
+        wizDorms = (s.names || []).filter(n => n !== "NTY");
+        if (!wizDorms.length && data?.ssid && data.ssid !== "NTY") wizDorms = [data.ssid];
+        wizWmode = s.widget_mode || "smart";
+        $("wizSchool").checked = !(s.names?.length) || (s.names || []).includes("NTY");
+        $("wizPortalHost").value = s.portal_host || data?.campus_profile?.portal_host || "192.168.138.198";
+        $("wizCustomSuffix").value = s.custom_suffix || "";
+        $("wizDormInput").value = "";
+        $("wizUser").value = s.user || "";
+        $("wizPass").value = "";
+        $("wizPass").type = "password";
+        label($("wizTogglePass"), "显示");
+        label($("wizPass"), s.user ? "留空保留已保存的密码" : "请输入校园网密码", "placeholder");
+        $("wizUserErr").hidden = true;
+        setSwitch("wizSwStartup", s.startup !== false);
+        setSwitch("wizSwAuto", s.auto !== false);
+        setSwitch("wizSwWidget", s.widget !== false);
+        setSwitch("wizSwHttp", !!s.allow_http);
+        all("#wizWmodeGroup button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.wizWmode === wizWmode)));
+        if (data?.ssid) {
+          $("wizCurrentWifiText").textContent = `${t("当前已连接 Wi-Fi：")}${data.ssid}`;
+          $("wizAddCurBtn").disabled = false;
+        } else {
+          label($("wizCurrentWifiText"), "当前尚未连接 Wi-Fi，可先手动输入宿舍 Wi-Fi 名称。");
+          $("wizAddCurBtn").disabled = true;
+        }
+        wizRenderDorms();
+        wizSyncCampusCards();
+        wizGo(0, 1);
+        $("setupWizard").hidden = false;
+      }
+      async function finishWizard(runTest) {
+        const cfg = wizCollect();
+        const log = $("wizTestLog");
+        $("wizNextBtn").disabled = $("wizSaveOnlyBtn").disabled = $("wizPrevBtn").disabled = true;
+        log.hidden = false;
+        log.dataset.tone = "info";
+        label(log, "正在加密保存配置…");
+        try {
+          await api("save", cfg);
+          settingsLoaded = false;
+          if (runTest) {
+            label(log, "配置已保存，正在测试校园网连通与自动认证…");
+            const res = await api("test-login", cfg);
+            log.dataset.tone = res.ok ? "ok" : (res.status === "already_online" ? "ok" : "warn");
+            label(log, res.message);
+            if (res.ok || res.status === "already_online") {
+              setTimeout(() => {
+                $("setupWizard").hidden = true;
+                switchTab("status");
+                triggerHeroFx("connected", "校园网认证成功 · 全链路已就绪", "ok");
+                toast("配置向导已完成", "ok");
+              }, 900);
+            }
+          } else {
+            $("setupWizard").hidden = true;
+            switchTab("status");
+            triggerHeroFx("ready", "配置已生效，正在自动检测网络", "ok");
+            toast("设置已保存，正在检测连接", "ok");
+          }
+        } catch (err) {
+          log.dataset.tone = "danger";
+          label(log, err.message || "保存失败，请检查必填项");
+        } finally {
+          $("wizNextBtn").disabled = $("wizSaveOnlyBtn").disabled = $("wizPrevBtn").disabled = false;
+        }
+      }
+
+      all("#wizCampusCards button").forEach(b => b.onclick = () => { wizCampus = b.dataset.wcampus; wizSyncCampusCards(); });
+      all("#wizCarrierCards button").forEach(b => b.onclick = () => { wizCarrier = b.dataset.wcarrier; wizSyncCampusCards(); });
+      $("wizAddDormBtn").onclick = () => {
+        const items = parseDormInput($("wizDormInput").value);
+        if (!items.length) return;
+        wizAddDorms(items);
+        $("wizDormInput").value = "";
+      };
+      $("wizDormInput").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); $("wizAddDormBtn").click(); } });
+      $("wizAddCurBtn").onclick = () => {
+        const cur = data?.ssid;
+        if (!cur) return toast("当前未连接 Wi-Fi");
+        if (cur === "NTY") { $("wizSchool").checked = true; return toast("已勾选教学区 NTY"); }
+        if (wizAddDorms([cur])) toast("已添加当前 Wi-Fi");
+        else toast("该 Wi-Fi 已在信任列表中");
+      };
+      $("wizUser").addEventListener("input", () => {
+        const bad = $("wizUser").value.includes("@");
+        $("wizUserErr").hidden = !bad;
+        label($("wizUserErr"), bad ? "无需填写 @ 后缀，程序会按运营商自动适配。" : "");
+      });
+      $("wizTogglePass").onclick = () => {
+        const inp = $("wizPass");
+        const show = inp.type === "password";
+        inp.type = show ? "text" : "password";
+        label($("wizTogglePass"), show ? "隐藏" : "显示");
+      };
+      ["wizSwStartup", "wizSwAuto", "wizSwWidget", "wizSwHttp"].forEach(id => {
+        $(id).onclick = () => setSwitch(id, !getSwitch(id));
+      });
+      all("#wizWmodeGroup button").forEach(b => b.onclick = () => {
+        wizWmode = b.dataset.wizWmode;
+        all("#wizWmodeGroup button").forEach(x => x.setAttribute("aria-pressed", String(x === b)));
+      });
+      $("wizPrevBtn").onclick = () => wizGo(wizStep - 1, -1);
+      $("wizNextBtn").onclick = () => wizStep < 3 ? wizGo(wizStep + 1, 1) : finishWizard(true);
+      $("wizSaveOnlyBtn").onclick = () => finishWizard(false);
+      $("wizSkipBtn").onclick = () => { $("setupWizard").hidden = true; };
+      $("openWizardSettingsBtn").onclick = openSetupWizard;
+      $("openWizardPrefBtn").onclick = openSetupWizard;
       translatePage();
       applyTheme();
       switchTab("status");
