@@ -79,8 +79,8 @@ def main():
         info.update(
             {
                 "CFBundleDisplayName": "CampusLink (Beta)",
-                "CFBundleShortVersionString": "1.1.0-beta.1",
-                "CFBundleVersion": "110",
+                "CFBundleShortVersionString": "1.2.0-beta.1",
+                "CFBundleVersion": "120",
                 "LSUIElement": True,
                 "LSMinimumSystemVersion": "13.0",
                 "NSLocationUsageDescription": "CampusLink 需要读取当前 Wi-Fi 名称，仅在您指定的校园网（如 NTY 或宿舍 Wi-Fi）上自动认证。",

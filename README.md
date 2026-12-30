@@ -2,7 +2,7 @@
 
 ![Platforms](https://img.shields.io/badge/Platform-Windows%20%7C%20Android%20%7C%20macOS%20Beta-0ea5e9?style=flat-square)
 ![Languages](https://img.shields.io/badge/UI-中文%20%2F%20English-38bdf8?style=flat-square)
-![Tests](https://img.shields.io/badge/Tests-58%20Python%20%2B%20Android%20CI-10b981?style=flat-square)
+![Tests](https://img.shields.io/badge/Tests-59%20Python%20%2B%20Android%20CI-10b981?style=flat-square)
 ![License](https://img.shields.io/badge/License-MIT-6366f1?style=flat-square)
 
 面向**南京铁道职业技术学院（NJTS）**及**多校区 / Dr.COM 通用校园网**的跨平台守护与网络诊断工具（**Windows 桌面端 · Android 原生客户端 · macOS Beta**）。一次配置后自动守护断线重连、多宿舍 Wi-Fi 优选切换、VPN 分路径共存、实时流量遥测、DNS/TCP 网速优化与脱敏排障报告导出。
@@ -56,7 +56,12 @@ Select **EN** in the top bar or choose **Preferences → Language → English**.
 - **VPN 物理直连共存**：Windows（`IP_UNICAST_IF`）、macOS（`IP_BOUND_IF`）与 Android（`Network.openConnection`）均将校内认证绑定至物理 Wi-Fi，外网流量继续走 VPN/代理。
 - **严格 TLS 优先与防锁号保护**：默认仅通过证书校验成功的 HTTPS 提交凭据，HTTP 明文登录必须用户知情确认；测试自动登录绝不注销当前在线会话；明确拒登后以无明文 SHA-256 指纹持久化暂停，重启不反复撞错密码。
 
-### 5. 八项只读体检、安全修复与校验式更新
+### 5. 任务栏嵌入式状态栏、首次配置向导与前台动效
+- **原生 Windows 11 任务栏右侧状态块**：直接嵌入任务栏托盘旁，自动避让第三方右侧小组件并自适应深浅色主题，支持「智能综合 / 实时网速 / 信号延迟 / 精简状态」4 种模式（左键开面板、中键切模式、右键实时遥测菜单）。
+- **4 步首次配置引导向导**：首次启动自动引导选择校区、一键添加当前 Wi-Fi、绑定运营商/学号与定制守护偏好，完成后一键验证连通性。
+- **全组件前台专属动效**：开屏星轨动画、认证成功粒子波纹与 4 卡片链路点亮、重连雷达扫描、实时流量呼吸信标与最近动态脉冲流——切入后台自动暂停零消耗。
+
+### 6. 八项只读体检、安全修复与校验式更新
 - 只读检查物理网卡、IPv4/网关、DHCP、DNS、HOSTS、Winsock、系统代理与环境变量；一键修复严格保留静态 IP、VPN、代理、HOSTS 与环境变量，查看 HOSTS 前自动生成时间戳备份并支持一键恢复。
 - Windows 应用内更新仅信任 [LVSUGARS/CampusLink Releases](https://github.com/LVSUGARS/CampusLink/releases) 正式版，安装前校验版本、文件大小与 **SHA-256 摘要**并保留 `.previous` 备份。
 

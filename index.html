@@ -338,13 +338,14 @@
     #downLiveBeacon { color:var(--down); background:var(--down); box-shadow:0 0 0 2px var(--paper),0 0 10px var(--down) }
     #upLiveBeacon { color:var(--up); background:var(--up); box-shadow:0 0 0 2px var(--paper),0 0 8px var(--up) }
     .chartBeacon.is-on { opacity:1 }
-    #recentList .entry:first-child { position:relative; overflow:hidden }
-    #recentList .entry:first-child::before {
+    #recentList .entry:first-child { position:relative }
+    #recentList .entrySheen { position:absolute; inset:0; border-radius:inherit; overflow:hidden; pointer-events:none }
+    #recentList .entrySheen::before {
       content:""; position:absolute; inset:0; pointer-events:none; opacity:0;
       background:linear-gradient(110deg,transparent 28%,color-mix(in srgb,var(--tone) 22%,white) 50%,transparent 72%);
       transform:translateX(-120%);
     }
-    #recentList .entry:not(:last-child) .spinePulse {
+    #recentList .spinePulse {
       position:absolute; left:27px; top:calc(50% + 22px); width:6px; height:6px; border-radius:50%;
       background:var(--tone); box-shadow:0 0 8px var(--tone); pointer-events:none; z-index:2; opacity:0;
     }
@@ -854,7 +855,7 @@
       .chartBeacon.is-on::after { animation:beaconRipple 1.85s ease-out infinite }
       #upLiveBeacon.is-on::after { animation-delay:.7s }
       .rates b.is-tick { animation:numTick .28s ease-out }
-      #recentList .entry:first-child::before { animation:recentSheen 5.5s ease-in-out infinite }
+      #recentList .entry:first-child .entrySheen::before { animation:recentSheen 5.5s ease-in-out infinite }
       #recentList .entry:not(:last-child) .spinePulse { animation:spineFlow 2.6s ease-in-out infinite }
       #recentList .entry:nth-child(2) .spinePulse { animation-delay:1.1s }
       #recentList .entry.is-fresh { animation:entryFlash .75s cubic-bezier(.22,1,.36,1) }
@@ -1135,7 +1136,7 @@
         <span class="avatar"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="m1 9 11-5 11 5-11 5ZM5 11v6q7 5 14 0v-6M22 10v6"/></svg></span><span><b id="profileName">校园账号</b><small id="school">南京铁道职院</small></span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>
       </button>
       <div class="between">
-        <button id="topVersionBtn" data-page="preferences">CampusLink <span id="topVersionText">v1.1.0</span></button>
+        <button id="topVersionBtn" data-page="preferences">CampusLink <span id="topVersionText">v1.2.0</span></button>
         <button id="exitBtn" class="icon" title="退出程序" aria-label="退出程序"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v9M6 5a9 9 0 1 0 12 0"/></svg></button>
       </div>
     </div>
@@ -2106,16 +2107,24 @@
           box.replaceChildren(element("div", id === "outageList" ? "近 30 天暂无掉线记录" : "暂无匹配日志", "empty"));
           return;
         }
-        box.replaceChildren(...rows.map(([time, text]) => {
+        box.replaceChildren(...rows.map(([time, text], idx) => {
           const entry = element("div", null, "entry");
           const [status, category, source, badgeClass, shortTag] = classifyEvent(text);
           if (id === "recentList") {
             entry.classList.add(status);
+            if (idx === 0) {
+              const sheen = element("span", null, "entrySheen");
+              sheen.setAttribute("aria-hidden", "true");
+              entry.append(sheen);
+            }
             const icon = element("span",null,"eventIcon");
             icon.append($(source).querySelector("svg").cloneNode(true));
-            const pulse = element("i", null, "spinePulse");
-            pulse.setAttribute("aria-hidden", "true");
-            entry.append(icon,element("b",category),pulse);
+            entry.append(icon,element("b",category));
+            if (idx < rows.length - 1) {
+              const pulse = element("i", null, "spinePulse");
+              pulse.setAttribute("aria-hidden", "true");
+              entry.append(pulse);
+            }
           } else if (id === "eventList") {
             entry.append(element("span", shortTag, "logBadge " + badgeClass));
           }

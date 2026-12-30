@@ -277,9 +277,9 @@ class UpdateTests(unittest.TestCase):
     def test_upgrade_checks_hash_and_preserves_previous(self):
         asset = dict(name="CampusLink.exe", id=42, state="uploaded", size=5,
                      digest="sha256:"+hashlib.sha256(b"MZnew").hexdigest())
-        release = json.dumps(dict(tag_name="v1.2.0", assets=[asset])).encode()
+        release = json.dumps(dict(tag_name="v9.9.0", assets=[asset])).encode()
         with TemporaryDirectory() as folder, patch.object(updates.sys, "frozen", True, create=True), \
-                patch.object(updates, "info", dict(available=True, latest="1.2.0")):
+                patch.object(updates, "info", dict(available=True, latest="9.9.0")):
             exe = Path(folder) / "CampusLink.exe"
             exe.write_bytes(b"MZold")
             with patch.object(updates.sys, "executable", str(exe)), \

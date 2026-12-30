@@ -39,7 +39,7 @@ except ImportError:
     import monitoring_mac as monitoring
     from menubar import MenuBar
 
-VERSION = "1.1.0-beta.1"
+VERSION = "1.2.0-beta.1"
 REPO = "LVSUGARS/CampusLink"
 HOME = keychain.app_support_dir()
 PAGE = ROOT / "index.html"
