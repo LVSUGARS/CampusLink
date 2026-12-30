@@ -61,7 +61,16 @@ internal class Language private constructor(private val context: Context) {
             http.matchEntire(s)?.destructured?.let { (code, message) -> return code + " " + part(message) }
             return when {
                 '\n' in s -> s.lines().joinToString("\n", transform = ::part)
-                " · " in s -> s.split(" · ").joinToString(" · ") { part(it.trim()) }
+                " · " in s -> {
+                    // A network event can have a two-part headline followed by its message.
+                    val fields = s.split(" · ", limit = 3)
+                    val headline = fields.take(2).joinToString(" · ")
+                    if (fields.size == 3 && catalog.has(headline)) {
+                        part(headline) + " · " + part(fields.last().trim())
+                    } else {
+                        part(fields.first().trim()) + " · " + part(s.substringAfter(" · ").trim())
+                    }
+                }
                 s.startsWith("切换主题，当前为") -> "Change theme. Current theme: " + part(s.substringAfter("当前为"))
                 s.startsWith("测试自动登录：[") -> "Sign-in test · " + part(s.substringAfter("] "))
                 s.startsWith("HTTPS 检测：") -> "HTTPS test · " + part(s.substringAfter("："))

@@ -22,6 +22,8 @@ class LanguageTest {
     }
 
     @Test fun translatesComposedMessages() {
+        assertEquals("Online off campus · Connected to Dorm-5G. Network not trusted. Auto sign-in skipped.",
+            en("非校园网 · 已联网 · 已连接 Dorm-5G，不在允许的校园网列表中，已跳过自动认证。"))
         assertEquals("China Unicom · HTTPS only", en("中国联通 · 仅 HTTPS"))
         assertEquals("DNS lookup passed (8 ms)", en("解析正常（8 ms）"))
         assertEquals("HTTPS certificate verification failed. HTTP is disabled. No password was sent.",
