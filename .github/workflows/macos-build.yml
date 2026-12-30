@@ -39,7 +39,7 @@ jobs:
       - name: Install dependencies
         run: |
           python3 -m pip install --upgrade pip
-          python3 -m pip install psutil rumps pyinstaller
+          python3 -m pip install psutil rumps pyobjc-framework-Security pyinstaller
 
       - name: Run macOS & localization unit tests
         run: |
@@ -50,6 +50,15 @@ jobs:
           python3 macos/build_macos.py
           ls -lh macos-dist/
           cat macos-dist/SHA256SUMS-macos.txt
+
+      - name: Verify archived signature and launch the packaged app
+        run: |
+          cd macos-dist
+          shasum -a 256 -c SHA256SUMS-macos.txt
+          ditto -x -k CampusLink-macOS-arm64-beta.zip "$RUNNER_TEMP/unpacked"
+          app="$RUNNER_TEMP/unpacked/CampusLink.app"
+          codesign --verify --deep --strict --verbose=2 "$app"
+          python3 ../macos/smoke_macos.py "$app"
 
       - name: Upload macOS Beta artifact
         uses: actions/upload-artifact@v4

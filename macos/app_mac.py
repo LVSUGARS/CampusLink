@@ -39,7 +39,7 @@ except ImportError:
     import monitoring_mac as monitoring
     from menubar import MenuBar
 
-VERSION = "1.2.0-beta.1"
+VERSION = "1.2.0-beta.2"
 REPO = "LVSUGARS/CampusLink"
 HOME = keychain.app_support_dir()
 PAGE = ROOT / "index.html"
@@ -146,6 +146,8 @@ def _parse_credentials(form):
         default_ssid=default_ssid,
         legacy_dorm=str(form.get("dorm", "")),
     )
+    if campus.UNKNOWN_SSID in names:
+        raise ValueError("无法读取 Wi-Fi 名称，请手动填写真实名称。")
     raw_password = str(form.get("password", ""))
     password = raw_password or (config.get("password") if name and name == config.get("user") else "")
     allowed_carriers = set(campus.CARRIERS) | set(profile_def.get("carriers", {}))
@@ -177,11 +179,16 @@ def save(form):
         updates=bool(form.get("updates", True)),
     )
     keychain.save_settings(HOME, data)
-    keychain.set_startup(data["startup"])
     config = data
     _clear_auth_pause()
     transient_errors = 0
     state.update(attempts=0, failure="")
+    try:
+        keychain.set_startup(data["startup"])
+    except OSError as exc:
+        config["startup"] = keychain.startup_registered()
+        wake.set()
+        raise ValueError("网络配置已保存，但登录启动设置失败。请检查系统设置中的登录项。") from exc
     note("设置已保存")
     wake.set()
 
@@ -335,10 +342,11 @@ def probe(action):
         state.update(portal="范围外", internet="可访问" if net["ok"] else "检测失败", probes=net)
         return note("当前 Wi-Fi 不在列表中，已跳过自动登录")
 
+    host = campus_profiles.resolve_profile(config)["portal_host"]
     portal_data = None
     portal_err = False
     try:
-        portal_data = campus.status(alias)
+        portal_data = campus.status(alias, host=host)
         authed = str(portal_data.get("result")) == "1"
     except (OSError, ValueError, http.client.HTTPException, EOFError):
         authed = None
@@ -358,7 +366,7 @@ def probe(action):
                 _clear_auth_pause()
                 note("校园网认证成功")
                 time.sleep(2)
-                portal_data = campus.status(alias)
+                portal_data = campus.status(alias, host=host)
                 authed = str(portal_data.get("result")) == "1"
         except campus.LoginError as err:
             state["attempts"] = 3
@@ -481,7 +489,7 @@ def monitor():
 
 def snapshot():
     settings = {k: v for k, v in config.items() if k != "password"}
-    settings["startup"] = keychain.startup_registered()
+    settings.setdefault("startup", False)
     profile = campus_profiles.resolve_profile(config)
     settings.setdefault("campus_id", profile["id"])
     settings.setdefault("portal_host", profile["portal_host"])
@@ -562,7 +570,7 @@ class Panel(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.headers.get("Host") != self.server.address or self.path != "/":
             return self.reply({}, 404)
-        self.reply(language.panel(PAGE.read_bytes()))
+        self.reply(language.panel(PAGE.read_bytes(), platform="macos"))
 
     def do_POST(self):
         if (
@@ -687,6 +695,8 @@ def main():
     try:
         config = keychain.load_settings(HOME)
         if config:
+            config["startup"] = keychain.startup_registered()
+            config["names"] = [name for name in config.get("names", []) if name != campus.UNKNOWN_SSID]
             _load_auth_pause(config)
     except Exception:
         note("无法读取本机配置，请重新保存账号")

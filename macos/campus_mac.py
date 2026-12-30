@@ -28,6 +28,7 @@ except ImportError:
     import campus_profiles
 
 PORTAL = "192.168.138.198"
+UNKNOWN_SSID = "WLAN（未授定位）"
 CARRIERS = {"联通": "@unicom", "移动": "@cmcc", "电信": "@telecom", "校园网": ""}
 PROBES = (
     ("msft", "微软探测", "http://www.msftconnecttest.com/connecttest.txt", 200, b"Microsoft Connect Test"),
@@ -133,7 +134,7 @@ def wifi():
         return "", dev, ""
 
     if ssid == "<redacted>":
-        return "WLAN（未授定位）", dev, rssi_to_percent(rssi)
+        return UNKNOWN_SSID, dev, rssi_to_percent(rssi)
 
     return ssid, dev, rssi_to_percent(rssi)
 
@@ -245,10 +246,10 @@ def secure_status(alias, host=None):
 def is_trusted_network(ssid, alias, config):
     if not ssid:
         return False
-    if ssid in config.get("names", []):
-        return True
+    if ssid != UNKNOWN_SSID:
+        return ssid in config.get("names", [])
     # macOS 14+ 未授定位导致 SSID 为 redacted 时，仅在验证 /a41.js 含 nanjingtiedao 特征后放行
-    if ssid == "WLAN（未授定位）":
+    if any(name and name != UNKNOWN_SSID for name in config.get("names", [])):
         profile = campus_profiles.resolve_profile(config)
         custom_host = profile["portal_host"] if profile["portal_host"] != PORTAL else None
         try:

@@ -21,9 +21,12 @@ class Language:
         self.path.write_bytes(code.encode("ascii"))
         self.code = code
 
-    def panel(self, template):
+    def panel(self, template, platform=None):
         # Only ship the built-in catalog. Never interpolate account or network data.
-        payload = json.dumps({"language": self.code, "strings": ENGLISH}, ensure_ascii=False)
+        data = {"language": self.code, "strings": ENGLISH}
+        if platform:
+            data["platform"] = platform
+        payload = json.dumps(data, ensure_ascii=False)
         return template.replace(b"/*LANGUAGE*/{}", payload.replace("<", r"\u003c").encode())
 
     def translate(self, text):

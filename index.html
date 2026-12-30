@@ -1795,9 +1795,52 @@
 
       const all = selector => [...document.querySelectorAll(selector)];
       const locale = /*LANGUAGE*/{};
+      const isMac = locale.platform === "macos";
+      const macLabels = {
+        "守护与任务栏": "自动守护",
+        "第 3 步 · 守护习惯与任务栏显示": "第 3 步 · 登录启动与自动重连",
+        "按你的日常使用习惯配置自动守护，以及直接嵌入 Windows 任务栏右侧的实时状态块。": "从 Mac 菜单栏打开面板、立即重连或退出。",
+        "安全承诺：密码仅由 Windows DPAPI / macOS Keychain 在本机硬件级加密保存，绝不上传至任何服务器。": "密码保存在本机登录钥匙串中，用于校园网认证。",
+        "登录系统后自动驻留托盘并守护校园网，不打扰桌面。": "登录后在菜单栏运行，不自动打开面板。",
+        "合盖唤醒、切换教学楼/宿舍 Wi-Fi 后毫秒级恢复认证。": "唤醒电脑或切换 Wi-Fi 后重新检查连接。",
+        "与后台的连接已断开。请从系统托盘重新打开面板。": "与后台的连接已断开。请从菜单栏重新打开面板。",
+        "检查 Windows 网络": "检查 Mac 网络",
+        "物理带宽由校园网套餐决定，此项通过真实 DNS 测速、TCP 协议栈检查与无线频段评估降低解析与传输延迟。": "比较公共 DNS 的响应时间，查看无线连接。",
+        "一键修复按需启动 DHCP 或 DNS 服务、续租动态 IPv4 或刷新 DNS 缓存。重置 Winsock 和修改 HOSTS 需要单独操作，静态 IP、VPN、代理和环境变量均保留。": "一键修复可刷新 DNS 缓存。仅在确认使用 DHCP 时才会续租地址。",
+        "已在线时保留当前会话。凭据由 Windows DPAPI 加密保存。": "保留当前在线会话。密码由登录钥匙串保存。",
+        "登录 Windows 后启动": "登录 Mac 后启动",
+        "静默驻留系统托盘，关闭面板后继续运行。": "关闭面板后继续在菜单栏运行。",
+        "Winsock 协议目录": "TCP 套接字",
+        "Winsock 服务目录和 TCP 套接字基础检查": "检查能否创建 TCP 套接字",
+        "备份并用记事本打开 HOSTS？": "备份并用文本编辑打开 HOSTS？",
+        "复制当前 HOSTS 到本机配置目录，再用记事本打开原文件，不会自动修改内容。": "备份后用文本编辑打开原文件，不自动修改内容。",
+        "将在 %LOCALAPPDATA%\\NJTSCampusLink 生成时间戳备份，支持随时恢复。": "备份保存在应用支持目录。",
+        "需 UAC · 短时断网": "需授权 · 短时断网",
+        "需 UAC · 不可撤销": "需授权 · 不可撤销",
+        "将弹出 Windows UAC 授权提示，取消授权不会改动系统。": "macOS 可能会请求管理员授权。",
+        "需要确认 Windows UAC 权限提示。": "macOS 可能会请求管理员授权。",
+        "可能弹出一次 Windows UAC 授权提示，取消授权不会改动系统。": "macOS 可能会请求管理员授权。",
+        "写入系统目录需要确认 Windows UAC 权限。": "macOS 可能会请求管理员授权。",
+        "将根据体检结果按需启动 DHCP/DNS 服务、续租物理网卡动态 IP 或刷新 DNS 缓存。": "按需刷新 DNS 缓存或续租 Wi-Fi 的动态地址。",
+        "绝不自动重置 Winsock，不覆盖静态 IP、VPN、系统代理、HOSTS 或环境变量。": "保留静态 IP、VPN、系统代理、HOSTS 和环境变量。",
+        "正在检查并修复异常，请留意 Windows 授权提示…": "正在修复，请留意 macOS 授权提示…",
+        "DPAPI 已加密": "已存入钥匙串",
+        "删除本机 DPAPI 配置、拒绝暂停记录与 outages.json。": "删除钥匙串中的校园网密码、本机配置与掉线记录。",
+        "移除当前用户的 Windows 启动项。": "移除当前用户的登录启动项。",
+      };
+      if (isMac) {
+        for (const id of ["wizSwWidget","wizWmodeGroup","swWidget","widgetModeGroup","swHeal","swUpdates"]) {
+          $(id).closest(".row").hidden = true;
+        }
+        $("optTcpCard").hidden = true;
+      }
+      function wifiName(snapshot) {
+        return isMac && snapshot?.ssid === "WLAN（未授定位）" ? "" : snapshot?.ssid;
+      }
       let language = locale.language || "zh";
       const english = locale.strings || {};
       function t(text) {
+        if (isMac && Object.hasOwn(macLabels, text)) text = macLabels[text];
         if (language !== "en" || typeof text !== "string") return text;
         if (Object.hasOwn(english, text)) return english[text];
         if (!/[一-鿿]/.test(text)) return text;
@@ -1836,7 +1879,7 @@
           || m(/^已连接物理网卡 (.+)$/, "Connected adapter · $1")
           || m(/^发现代理变量 (.+)$/, "Proxy variables · $1")
           || m(/^有 (\d+) 行自定义映射，请确认是否仍需保留$/, "Review custom mappings ($1 lines).")
-          || m(/^正在执行「(.+)」，如有管理员提示，请核对后再授权。$/, (_,action) => t(action) + " in progress. Review any Windows permission prompt.")
+          || m(/^正在执行「(.+)」，如有管理员提示，请核对后再授权。$/, (_,action) => t(action) + " in progress. Review any permission prompt.")
           || m(/^(修复未完成|检查失败)：(.+)$/, (_,key,reason) => t(key+"：") + " · " + t(reason))
           || m(/^(.+)。复查有 (\d+) 项恢复正常。(.*)$/, (_,steps,n,rest) => steps.split("、").map(t).join(", ") + ". Restored checks: " + n + ". " + t(rest))
           || m(/^(.+) (互联网可访问。|外网检测未通过，请核对网卡、校园网认证或 VPN\/代理。)(?: 仍需处理的项目：(.+)。)?$/,
@@ -2933,7 +2976,7 @@
         label($("setPass"), s.user ? "留空保留已保存的密码" : "请输入校园网密码", "placeholder");
         $("setPortalHost").value = s.portal_host || d.campus_profile?.portal_host || "192.168.138.198";
         $("setCustomSuffix").value = s.custom_suffix || "";
-        formDorms = first ? (d.ssid && d.ssid !== "NTY" ? [d.ssid] : []) : (s.names || []).filter(n => n !== "NTY");
+        formDorms = first ? (wifiName(d) && d.ssid !== "NTY" ? [d.ssid] : []) : (s.names || []).filter(n => n !== "NTY");
         $("setDorm").value = "";
         renderDormChips();
         $("setSchool").checked = first || (s.names || []).includes("NTY");
@@ -3006,7 +3049,8 @@
         }
       });
       $("addCurrentWifiBtn").addEventListener("click", () => {
-        const cur = data?.ssid;
+        const cur = wifiName(data);
+        if (!cur && data?.ssid) return toast("无法读取 Wi-Fi 名称，请手动填写真实名称。");
         if (!cur) return toast("当前未连接 Wi-Fi");
         if (cur === "NTY") {
           $("setSchool").checked = true;
@@ -3286,7 +3330,7 @@
           ["绑定运营商", carrierNames[cfg.carrier] || cfg.carrier],
           ["校园账号", cfg.user ? (cfg.password || hasSavedAccount ? cfg.user : cfg.user + "（未填密码）") : "仅重连 Wi-Fi 模式"],
           ["自动守护", [cfg.startup ? "开机自启" : "手动启动", cfg.auto ? "断线自动重连" : "手动重连"].join(" · ")],
-          ["任务栏状态栏", cfg.widget ? `已开启 · ${t(modeNames[cfg.widget_mode] || "智能综合")}` : "已关闭"],
+          ...isMac ? [] : [["任务栏状态栏", cfg.widget ? `已开启 · ${t(modeNames[cfg.widget_mode] || "智能综合")}` : "已关闭"]],
         ];
         $("wizSummary").replaceChildren(...rows.map(([k, v]) => {
           const box = element("div");
@@ -3350,7 +3394,7 @@
         wizCampus = s.campus_id || data?.campus_profile?.id || "njts-pukou";
         wizCarrier = s.carrier || "联通";
         wizDorms = (s.names || []).filter(n => n !== "NTY");
-        if (!wizDorms.length && data?.ssid && data.ssid !== "NTY") wizDorms = [data.ssid];
+        if (!wizDorms.length && wifiName(data) && data.ssid !== "NTY") wizDorms = [data.ssid];
         wizWmode = s.widget_mode || "smart";
         $("wizSchool").checked = !(s.names?.length) || (s.names || []).includes("NTY");
         $("wizPortalHost").value = s.portal_host || data?.campus_profile?.portal_host || "192.168.138.198";
@@ -3367,11 +3411,11 @@
         setSwitch("wizSwWidget", s.widget !== false);
         setSwitch("wizSwHttp", !!s.allow_http);
         all("#wizWmodeGroup button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.wizWmode === wizWmode)));
-        if (data?.ssid) {
+        if (wifiName(data)) {
           $("wizCurrentWifiText").textContent = `${t("当前已连接 Wi-Fi：")}${data.ssid}`;
           $("wizAddCurBtn").disabled = false;
         } else {
-          label($("wizCurrentWifiText"), "当前尚未连接 Wi-Fi，可先手动输入宿舍 Wi-Fi 名称。");
+          label($("wizCurrentWifiText"), data?.ssid ? "无法读取 Wi-Fi 名称，请手动填写真实名称。" : "当前尚未连接 Wi-Fi，可先手动输入宿舍 Wi-Fi 名称。");
           $("wizAddCurBtn").disabled = true;
         }
         wizRenderDorms();
@@ -3426,7 +3470,7 @@
       };
       $("wizDormInput").addEventListener("keydown", e => { if (e.key === "Enter") { e.preventDefault(); $("wizAddDormBtn").click(); } });
       $("wizAddCurBtn").onclick = () => {
-        const cur = data?.ssid;
+        const cur = wifiName(data);
         if (!cur) return toast("当前未连接 Wi-Fi");
         if (cur === "NTY") { $("wizSchool").checked = true; return toast("已勾选教学区 NTY"); }
         if (wizAddDorms([cur])) toast("已添加当前 Wi-Fi");

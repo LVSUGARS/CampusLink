@@ -1,11 +1,13 @@
 """CampusLink macOS Beta 跨平台单元测试（可在 Windows 与 macOS CI 上运行）。"""
 from pathlib import Path
+import os
 import plistlib
+import sys
 import tempfile
 import unittest
 from unittest.mock import patch
 
-from macos import campus_mac, diagnostics_mac, keychain
+from macos import app_mac, campus_mac, diagnostics_mac, keychain
 
 
 class MacWifiAndRouteTests(unittest.TestCase):
@@ -80,18 +82,37 @@ class MacWifiAndRouteTests(unittest.TestCase):
             self.assertIn("未发送密码", str(ctx.exception))
 
     def test_redacted_ssid_checks_portal_fingerprint(self):
-        cfg = {"names": ["NTY"]}
+        cfg = {"names": ["NTY", campus_mac.UNKNOWN_SSID]}
         with patch.object(campus_mac, "request", return_value="/* nanjingtiedao portal */"):
             self.assertTrue(campus_mac.is_trusted_network("WLAN（未授定位）", "en0", cfg))
         with patch.object(campus_mac, "request", return_value="/* coffee shop */"):
             self.assertFalse(campus_mac.is_trusted_network("WLAN（未授定位）", "en0", cfg))
+
+    def test_placeholder_cannot_be_saved_as_a_network(self):
+        with self.assertRaisesRegex(ValueError, "真实名称"):
+            app_mac._parse_credentials(dict(carrier="联通", dorms=[campus_mac.UNKNOWN_SSID]))
+
+    def test_custom_gateway_used_before_and_after_reconnect(self):
+        cfg = dict(user="demo", carrier="联通", names=["NTY"], auto=True,
+                   campus_id="custom-drcom", portal_host="10.0.0.10")
+        with patch.object(app_mac, "config", cfg), patch.dict(app_mac.state, attempts=0), \
+                patch.object(campus_mac, "wifi", return_value=("NTY", "en0", "80%")), \
+                patch.object(campus_mac, "detect_route", return_value={"vpn": False}), \
+                patch.object(campus_mac, "check_dns"), patch.object(campus_mac, "login", return_value=True), \
+                patch.object(campus_mac, "check_internet", return_value={"ok": True, "degraded": False}), \
+                patch.object(app_mac, "_clear_auth_pause"), patch("time.sleep"), \
+                patch.object(campus_mac, "status", side_effect=[{"result": 0}, {"result": 1}]) as status:
+            app_mac.probe("auto")
+            self.assertEqual([c.kwargs["host"] for c in status.call_args_list], ["10.0.0.10"] * 2)
+            self.assertEqual(app_mac.state["portal"], "已认证")
 
 
 class MacStorageAndLaunchAgentTests(unittest.TestCase):
     def test_launch_agent_plist_roundtrip(self):
         with tempfile.TemporaryDirectory() as tmp:
             plist_path = Path(tmp) / "com.lvsugars.campuslink.plist"
-            with patch("subprocess.run") as run_mock:
+            with patch.object(os, "getuid", return_value=501, create=True), patch("subprocess.run") as run_mock:
+                run_mock.return_value.returncode = 0
                 keychain.set_startup(True, plist_path=plist_path)
                 self.assertTrue(plist_path.exists())
                 parsed = plistlib.loads(plist_path.read_bytes())
@@ -103,6 +124,25 @@ class MacStorageAndLaunchAgentTests(unittest.TestCase):
                 keychain.set_startup(False, plist_path=plist_path)
                 self.assertFalse(plist_path.exists())
                 self.assertFalse(keychain.startup_registered(plist_path=plist_path))
+
+    def test_failed_startup_is_not_reported_as_enabled(self):
+        with tempfile.TemporaryDirectory() as tmp, patch.object(os, "getuid", return_value=501, create=True), \
+                patch.object(keychain, "_launchctl", side_effect=[True, False, False]):
+            path = Path(tmp) / "agent.plist"
+            with self.assertRaises(OSError):
+                keychain.set_startup(True, path)
+            self.assertFalse(keychain.startup_registered(path))
+
+    @unittest.skipUnless(sys.platform == "darwin" and os.environ.get("GITHUB_ACTIONS"), "macOS CI only")
+    def test_native_keychain_roundtrip(self):
+        import uuid
+        with patch.object(keychain, "SERVICE", "com.lvsugars.test." + uuid.uuid4().hex):
+            try:
+                keychain.save_password("test-only")
+                keychain.save_password(" 临时测试 ")
+                self.assertEqual(keychain.load_password(), " 临时测试 ")
+            finally:
+                keychain.delete_password()
 
     def test_settings_never_write_plaintext_password_to_json(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -119,6 +159,21 @@ class MacStorageAndLaunchAgentTests(unittest.TestCase):
 
 
 class MacDiagnosticsTests(unittest.TestCase):
+    def test_renew_only_when_dhcp_confirmed(self):
+        services = "(1) Campus Wi-Fi\n(Hardware Port: Wi-Fi, Device: en0)\n"
+        with patch.object(diagnostics_mac, "_run", side_effect=[(0, services, ""), (0, "DHCP Configuration\n", "")]):
+            self.assertTrue(diagnostics_mac._uses_dhcp("en0"))
+        for result in [(0, "Manual Configuration", ""), (1, "", "")]:
+            with patch.object(campus_mac, "wifi_device", return_value="en0"), \
+                    patch.object(diagnostics_mac, "_run", side_effect=[(0, services, ""), result]) as run:
+                with self.assertRaisesRegex(ValueError, "保留原配置"):
+                    diagnostics_mac.repair("renew", None)
+                self.assertEqual(run.call_count, 2)
+        with patch.object(diagnostics_mac, "scan", return_value={"address": {"level": "warn", "action": "adapters"}}), \
+                patch.object(diagnostics_mac, "repair") as repair:
+            diagnostics_mac.auto_repair()
+            repair.assert_not_called()
+
     def test_inspect_hosts_detects_probe_override(self):
         with tempfile.TemporaryDirectory() as tmp:
             hosts = Path(tmp) / "hosts"
