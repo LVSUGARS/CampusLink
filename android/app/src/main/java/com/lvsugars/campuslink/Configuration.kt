@@ -326,7 +326,6 @@ internal fun Account(
 
 @Composable
 internal fun Preferences(draft: CampusConfig, cycleTheme: () -> Unit) {
-    ProtectionFields(draft, update)
     Sheet("外观与快捷操作") {
         val language = LocalLanguage.current
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {

@@ -76,6 +76,8 @@ Select **EN** in the top bar or choose **Preferences → Language → English**.
 4. 在「偏好设置」开启开机自启与断线自动重连；在「断网修复 → 网速优化」可随时测速并优选低延迟 DNS。
 
 ### Android 手机端（`android/`）
+- 首次打开按向导选择校区和 Wi-Fi、填写账号、设置后台守护并确认。若选择稍后配置，可在「配置 → 配置向导」重新进入。浦口校区网页登录需确认 HTTP 明文风险。
+- 「配置 → 后台守护」集中管理自动认证、守护通知、应用权限和电池优化。「配置」底部可检查正式版更新或退出应用。退出会停止本次守护，下次启动仍采用已保存的偏好。
 - 原生 Kotlin + Jetpack Compose 实现，完整适配全面屏/挖孔屏/灵动岛顶部与底部手势安全区及输入法避让。
 - 支持多宿舍 Wi-Fi、多校区档案、Android Keystore AES-256-GCM 硬件加密存储、VPN 物理 Wi-Fi 绑定、免定位特征识别、快捷设置磁贴（Quick Settings Tile）、实时 UDP/53 DNS 测速与脱敏日志分享。
 - 每次提交均由 [Android APK Build](https://github.com/LVSUGARS/CampusLink/actions/workflows/android-build.yml) 自动跑通 JVM 单元测试并编译 Debug / Release APK。
