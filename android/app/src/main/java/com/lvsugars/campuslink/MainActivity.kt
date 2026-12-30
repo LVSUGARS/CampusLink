@@ -1,86 +1,53 @@
 package com.lvsugars.campuslink
 
-import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
-import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import androidx.activity.ComponentActivity
-import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Build
-import androidx.compose.material.icons.rounded.NetworkCheck
-import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material.icons.rounded.Wifi
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.rounded.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.viewmodel.compose.viewModel
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -89,851 +56,444 @@ class MainActivity : ComponentActivity() {
         setContent {
             val vm: CampusViewModel = viewModel()
             val state by vm.uiState.collectAsState()
-            CampusLinkTheme(themeMode = state.config.themeMode) {
-                CampusLinkApp(vm = vm, state = state)
+            val language = remember { Language.of(applicationContext) }
+            CampusLinkTheme(state.config.themeMode) { dark ->
+                SideEffect {
+                    WindowCompat.getInsetsController(window, window.decorView).apply {
+                        isAppearanceLightStatusBars = !dark
+                        isAppearanceLightNavigationBars = !dark
+                    }
+                }
+                CompositionLocalProvider(LocalLanguage provides language) {
+                    CampusLinkApp(vm, state, dark)
+                }
             }
         }
     }
 }
 
-@Composable
-private fun CampusLinkApp(vm: CampusViewModel, state: CampusUiState) {
-    val palette = LocalTelemetryPalette.current
-    val snackbarHostState = remember { SnackbarHostState() }
-    var selectedTab by remember { mutableIntStateOf(0) }
-    val context = LocalContext.current
+private enum class Page(val title: String, val label: String, val icon: ImageVector) {
+    Overview("网络概览", "概览", Icons.Rounded.Dashboard),
+    Diagnostics("链路诊断", "诊断", Icons.Rounded.NetworkCheck),
+    History("连接记录", "记录", Icons.Rounded.History),
+    Account("账号与网络", "账号", Icons.Rounded.PersonOutline),
+    Preferences("偏好设置", "偏好", Icons.Rounded.Tune)
+}
 
+@Composable
+private fun CampusLinkApp(vm: CampusViewModel, state: CampusUiState, dark: Boolean) {
+    var page by rememberSaveable { mutableStateOf(Page.Overview) }
+    val language = LocalLanguage.current
+    val snackbar = remember { SnackbarHostState() }
+    val palette = MaterialTheme.colorScheme
+    // Keep edits in memory across pages without serializing credentials to saved state.
+    val stored = state.config.copy(themeMode = ThemeMode.SYSTEM)
+    var edits by remember(stored) { mutableStateOf(stored) }
+    val draft = edits.copy(themeMode = state.config.themeMode)
+    BackHandler(page != Page.Overview) { page = Page.Overview }
     LaunchedEffect(state.toastMessage) {
-        val msg = state.toastMessage
-        if (!msg.isNullOrBlank()) {
-            snackbarHostState.showSnackbar(msg)
+        state.toastMessage?.let {
+            snackbar.showSnackbar(language.text(it))
             vm.consumeToast()
         }
     }
-
-    LaunchedEffect(selectedTab) {
-        if (selectedTab == 1 && state.diagItems.isEmpty()) {
-            vm.runDiagnostics()
-        }
+    LaunchedEffect(page) {
+        if (page == Page.Diagnostics && !state.diagBusy && state.diagItems.isEmpty()) vm.runDiagnostics()
     }
-
     Scaffold(
-        containerColor = palette.canvas,
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
-            TelemetryTopBar(
-                snapshot = state.snapshot,
-                themeMode = state.config.themeMode,
-                onCycleTheme = { vm.cycleTheme() }
-            )
+            Row(
+                Modifier.fillMaxWidth().statusBarsPadding().padding(start = 20.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(ui(page.title), Modifier.weight(1f), fontSize = if (language.english) 19.sp else 22.sp,
+                    fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (state.config.guardianEnabled) {
+                    IconButton(onClick = { page = Page.Preferences }) {
+                        Icon(Icons.Rounded.VerifiedUser, ui("已启用后台守护"), tint = palette.secondary)
+                    }
+                }
+                if (page == Page.Overview) {
+                    IconButton(onClick = { vm.refreshStatus(checkOnly = true) }, enabled = !state.snapshot.busy) {
+                        Icon(Icons.Rounded.Refresh, ui("重新检测"))
+                    }
+                }
+                TextButton(
+                    onClick = { language.select(!language.english) },
+                    contentPadding = PaddingValues(2.dp),
+                    modifier = Modifier.width(48.dp)
+                ) { Text(if (language.english) "中文" else "EN", fontWeight = FontWeight.Bold) }
+                IconButton(onClick = vm::cycleTheme) {
+                    val mode = state.config.themeMode
+                    val icon = when (mode) {
+                        ThemeMode.DARK -> Icons.Rounded.DarkMode
+                        ThemeMode.LIGHT -> Icons.Rounded.LightMode
+                        ThemeMode.SYSTEM -> Icons.Rounded.BrightnessAuto
+                    }
+                    Icon(icon, ui("切换主题，当前为" + mode.label))
+                }
+            }
         },
         bottomBar = {
-            NavigationBar(
-                containerColor = palette.surface,
-                tonalElevation = 0.dp
-            ) {
-                NavigationBarItem(
-                    selected = selectedTab == 0,
-                    onClick = { selectedTab = 0 },
-                    icon = { Icon(Icons.Rounded.NetworkCheck, contentDescription = null) },
-                    label = { Text("状态遥测", fontSize = 12.sp) }
-                )
-                NavigationBarItem(
-                    selected = selectedTab == 1,
-                    onClick = { selectedTab = 1 },
-                    icon = { Icon(Icons.Rounded.Build, contentDescription = null) },
-                    label = { Text("链路诊断", fontSize = 12.sp) }
-                )
-                NavigationBarItem(
-                    selected = selectedTab == 2,
-                    onClick = { selectedTab = 2 },
-                    icon = { Icon(Icons.Rounded.Settings, contentDescription = null) },
-                    label = { Text("连接设置", fontSize = 12.sp) }
-                )
-            }
-        }
-    ) { innerPadding ->
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(innerPadding)
-        ) {
-            when (selectedTab) {
-                0 -> StatusScreen(
-                    state = state,
-                    onReconnect = {
-                        if (state.config.user.isBlank()) selectedTab = 2
-                        else vm.refreshStatus(manualRepair = true, checkOnly = false)
-                    },
-                    onRecheck = { vm.refreshStatus(manualRepair = false, checkOnly = true) }
-                )
-                1 -> DiagnosticsScreen(
-                    items = state.diagItems,
-                    busy = state.diagBusy,
-                    onScan = { vm.runDiagnostics() },
-                    onOpenSetting = { action -> openAndroidSetting(context, action) }
-                )
-                2 -> SettingsScreen(
-                    state = state,
-                    onSave = { vm.saveConfig(it) },
-                    onCheckHttps = { vm.checkHttps() },
-                    onTestLogin = { vm.testAutoLogin(it) },
-                    onClearAccount = { vm.clearAccount() }
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun TelemetryTopBar(
-    snapshot: NetworkSnapshot,
-    themeMode: ThemeMode,
-    onCycleTheme: () -> Unit
-) {
-    val palette = LocalTelemetryPalette.current
-    val ledColor = toneColor(snapshot.tone, palette)
-    Surface(
-        color = palette.surface,
-        border = BorderStroke(1.dp, palette.border)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Box(
-                    modifier = Modifier
-                        .size(34.dp)
-                        .clip(RoundedCornerShape(9.dp))
-                        .background(palette.cyan.copy(alpha = 0.14f))
-                        .border(1.dp, palette.cyan.copy(alpha = 0.4f), RoundedCornerShape(9.dp)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(Icons.Rounded.Wifi, contentDescription = null, tint = palette.cyan, modifier = Modifier.size(18.dp))
-                }
-                Column {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("CAMPUSLINK", color = palette.ink1, fontWeight = FontWeight.Bold, fontSize = 14.sp, letterSpacing = 0.5.sp)
-                        StatusPill("NJTS", palette.cyan)
-                    }
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(ledColor))
-                        Text(
-                            text = if (snapshot.busy) "PROBING..." else "v${BuildConfig.VERSION_NAME} · ${snapshot.checkedAt}",
-                            color = palette.ink3,
-                            fontSize = 11.sp,
-                            fontFamily = FontFamily.Monospace
-                        )
-                    }
-                }
-            }
-            OutlinedButton(
-                onClick = onCycleTheme,
-                shape = RoundedCornerShape(8.dp),
-                border = BorderStroke(1.dp, palette.border),
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-            ) {
-                Text(themeMode.label, color = palette.ink2, fontSize = 12.sp)
-            }
-        }
-    }
-}
-
-@Composable
-private fun StatusScreen(
-    state: CampusUiState,
-    onReconnect: () -> Unit,
-    onRecheck: () -> Unit
-) {
-    val palette = LocalTelemetryPalette.current
-    val snap = state.snapshot
-    val accent = toneColor(snap.tone, palette)
-
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        // Hero Telemetry Card
-        item {
-            TelemetryCard(borderColor = accent.copy(alpha = 0.4f)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        StatusPill(
-                            text = when (snap.tone) {
-                                "ok" -> "SYS.NOMINAL"
-                                "vpn" -> "TUNNEL.VPN"
-                                "working" -> "PROBING"
-                                "warn" -> "ATTENTION"
-                                else -> "FAULT"
-                            },
-                            color = accent
-                        )
-                        Text(snap.headline, color = palette.ink1, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                        Text(snap.message, color = palette.ink2, fontSize = 13.sp, lineHeight = 19.sp)
-                    }
-                    Spacer(Modifier.width(12.dp))
-                    RadialLinkGauge(
-                        percent = if (snap.wifi.connected) snap.wifi.signalPercent else 0,
-                        label = when {
-                            snap.busy -> "..."
-                            snap.route.vpnActive && snap.internetStatus == "可访问" -> "VPN"
-                            snap.wifi.connected -> "${snap.wifi.signalPercent}%"
-                            else -> "0%"
-                        },
-                        accent = accent,
-                        trackColor = palette.border,
-                        ink = palette.ink1
-                    )
-                }
-
-                Spacer(Modifier.height(14.dp))
-
-                // 4-Stage Network Conduit (2x2 Grid for Phone Readability)
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        ConduitCell(
-                            modifier = Modifier.weight(1f),
-                            code = "01 // WLAN",
-                            value = if (snap.wifi.connected) snap.wifi.ssid.ifBlank { "校园 WLAN" } else "未连接",
-                            sub = if (snap.wifi.ipv4.isNotBlank()) snap.wifi.ipv4 else "等待无线连接",
-                            accent = if (snap.wifi.connected) palette.emerald else palette.crimson
-                        )
-                        ConduitCell(
-                            modifier = Modifier.weight(1f),
-                            code = "02 // PORTAL",
-                            value = snap.portalStatus,
-                            sub = state.config.carrier.label,
-                            accent = when (snap.portalStatus) {
-                                "已认证" -> palette.emerald
-                                "未认证" -> if (snap.pausedReason.isNotEmpty()) palette.crimson else palette.amber
-                                else -> palette.ink3
-                            }
-                        )
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                        ConduitCell(
-                            modifier = Modifier.weight(1f),
-                            code = "03 // ROUTE",
-                            value = if (snap.route.vpnActive) "VPN 隧道" else if (snap.route.proxyActive) "系统代理" else "系统直连",
-                            sub = snap.route.detail,
-                            accent = if (snap.route.vpnActive) palette.violet else palette.emerald
-                        )
-                        ConduitCell(
-                            modifier = Modifier.weight(1f),
-                            code = "04 // NET",
-                            value = snap.internetStatus,
-                            sub = snap.latencyMs?.let { "${it} ms · 多源探测" } ?: (snap.probes?.detail ?: "等待探测"),
-                            accent = when (snap.internetStatus) {
-                                "可访问" -> if (snap.probes?.degraded == true) palette.amber else palette.emerald
-                                "无法判断", "重定向至认证页" -> palette.amber
-                                else -> palette.crimson
-                            }
-                        )
-                    }
-                }
-
-                Spacer(Modifier.height(14.dp))
-
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                    Button(
-                        onClick = onReconnect,
-                        enabled = !snap.busy,
-                        modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(10.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = palette.primaryBtnBg,
-                            contentColor = palette.primaryBtnInk
-                        )
-                    ) {
-                        Text(if (state.config.user.isBlank()) "前往配置账号" else "立即重连", fontWeight = FontWeight.SemiBold)
-                    }
-                    OutlinedButton(
-                        onClick = onRecheck,
-                        enabled = !snap.busy,
-                        shape = RoundedCornerShape(10.dp),
-                        border = BorderStroke(1.dp, palette.border)
-                    ) {
-                        Icon(Icons.Rounded.Refresh, contentDescription = null, modifier = Modifier.size(16.dp), tint = palette.ink1)
-                        Spacer(Modifier.width(5.dp))
-                        Text("复查", color = palette.ink1)
-                    }
-                }
-            }
-        }
-
-        // Multi-Probe Results Card
-        item {
-            TelemetryCard {
-                Text("MULTI-PROBE // 多源探测明细", color = palette.cyan, fontSize = 11.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.height(8.dp))
-                val probes = snap.probes?.results.orEmpty()
-                if (probes.isEmpty()) {
-                    Text("等待外网探测结果…", color = palette.ink3, fontSize = 13.sp)
-                } else {
-                    probes.forEachIndexed { idx, p ->
-                        if (idx > 0) HorizontalDivider(color = palette.border, modifier = Modifier.padding(vertical = 8.dp))
+            Column(Modifier.imePadding()) {
+                if (edits != stored) {
+                    Surface(shadowElevation = 6.dp) {
                         Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Text(p.label, color = palette.ink1, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-                            val c = when (p.state) {
-                                "ok" -> palette.emerald
-                                "redirect" -> palette.amber
-                                else -> palette.crimson
-                            }
-                            StatusPill(p.detail, c)
-                        }
-                    }
-                }
-            }
-        }
-
-        // Event Stream Card
-        item {
-            TelemetryCard {
-                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text("EVENT STREAM // 运行记录", color = palette.cyan, fontSize = 11.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.SemiBold)
-                    Text("近 20 条", color = palette.ink3, fontSize = 11.sp)
-                }
-                Spacer(Modifier.height(8.dp))
-                if (state.events.isEmpty()) {
-                    Text("暂无运行记录", color = palette.ink3, fontSize = 13.sp)
-                } else {
-                    state.events.take(8).forEachIndexed { idx, ev ->
-                        if (idx > 0) HorizontalDivider(color = palette.border, modifier = Modifier.padding(vertical = 6.dp))
-                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                            Text(ev.time, color = palette.cyan, fontSize = 11.5.sp, fontFamily = FontFamily.Monospace)
-                            Text(ev.text, color = palette.ink2, fontSize = 12.5.sp, modifier = Modifier.weight(1f))
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun DiagnosticsScreen(
-    items: List<DiagItem>,
-    busy: Boolean,
-    onScan: () -> Unit,
-    onOpenSetting: (String) -> Unit
-) {
-    val palette = LocalTelemetryPalette.current
-    val okCount = items.count { it.level == "ok" }
-    val warnCount = items.count { it.level == "warn" }
-
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        item {
-            TelemetryCard(borderColor = palette.cyan.copy(alpha = 0.35f)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("安卓网络链路诊断", color = palette.ink1, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                        Text(
-                            text = if (busy) "正在读取网络状态…" else "只读体检，不修改系统配置 · 正常 $okCount · 异常 $warnCount",
-                            color = palette.ink2,
-                            fontSize = 12.sp
-                        )
-                    }
-                    Button(
-                        onClick = onScan,
-                        enabled = !busy,
-                        shape = RoundedCornerShape(9.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = palette.primaryBtnBg, contentColor = palette.primaryBtnInk)
-                    ) {
-                        Text(if (busy) "扫描中…" else "重新体检", fontSize = 12.5.sp)
-                    }
-                }
-                Spacer(Modifier.height(12.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth()) {
-                    val cells = if (items.isNotEmpty()) items else List(8) { null }
-                    cells.forEach { item ->
-                        val c = when {
-                            busy -> palette.cyan
-                            item == null -> palette.border
-                            item.level == "ok" -> palette.emerald
-                            item.level == "info" -> palette.amber
-                            else -> palette.crimson
-                        }
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(6.dp)
-                                .clip(RoundedCornerShape(3.dp))
-                                .background(c)
-                        )
-                    }
-                }
-            }
-        }
-
-        items(items) { item ->
-            val accent = when (item.level) {
-                "ok" -> palette.emerald
-                "info" -> palette.amber
-                else -> palette.crimson
-            }
-            TelemetryCard(borderColor = if (item.level == "warn") palette.crimson.copy(alpha = 0.4f) else palette.border) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Box(modifier = Modifier.size(7.dp).clip(CircleShape).background(accent))
-                            Text(item.title, color = palette.ink1, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                            StatusPill(item.code, palette.cyan)
-                        }
-                        Text(item.message, color = palette.ink2, fontSize = 12.5.sp)
-                    }
-                    if (!item.actionLabel.isNullOrBlank() && !item.settingsAction.isNullOrBlank()) {
-                        Spacer(Modifier.width(8.dp))
-                        OutlinedButton(
-                            onClick = { onOpenSetting(item.settingsAction) },
-                            shape = RoundedCornerShape(8.dp),
-                            border = BorderStroke(1.dp, palette.border),
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)
-                        ) {
-                            Text(item.actionLabel, color = palette.ink1, fontSize = 12.sp)
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun SettingsScreen(
-    state: CampusUiState,
-    onSave: (CampusConfig) -> Unit,
-    onCheckHttps: () -> Unit,
-    onTestLogin: (CampusConfig) -> Unit,
-    onClearAccount: () -> Unit
-) {
-    val palette = LocalTelemetryPalette.current
-    val context = LocalContext.current
-    val cfg = state.config
-
-    var user by remember(cfg) { mutableStateOf(cfg.user) }
-    var password by remember(cfg) { mutableStateOf(cfg.password) }
-    var showPassword by remember { mutableStateOf(false) }
-    var carrier by remember(cfg) { mutableStateOf(cfg.carrier) }
-    var allowNty by remember(cfg) { mutableStateOf(cfg.allowNty) }
-    var dormWifi by remember(cfg) { mutableStateOf(cfg.dormWifi) }
-    var allowPortalFp by remember(cfg) { mutableStateOf(cfg.allowPortalFingerprint) }
-    var allowHttp by remember(cfg) { mutableStateOf(cfg.allowHttp) }
-    var autoLogin by remember(cfg) { mutableStateOf(cfg.autoLogin) }
-    var guardianEnabled by remember(cfg) { mutableStateOf(cfg.guardianEnabled) }
-    var notifyOnFailure by remember(cfg) { mutableStateOf(cfg.notifyOnFailure) }
-
-    var showHttpConsent by remember { mutableStateOf(false) }
-    var showClearConfirm by remember { mutableStateOf(false) }
-
-    val permissionLauncher = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestMultiplePermissions()
-    ) { }
-
-    fun currentDraft(): CampusConfig = cfg.copy(
-        user = user.trim(),
-        password = password,
-        carrier = carrier,
-        allowNty = allowNty,
-        dormWifi = dormWifi.trim(),
-        allowPortalFingerprint = allowPortalFp,
-        allowHttp = allowHttp,
-        autoLogin = autoLogin,
-        guardianEnabled = guardianEnabled,
-        notifyOnFailure = notifyOnFailure
-    )
-
-    if (showHttpConsent) {
-        AlertDialog(
-            onDismissRequest = { showHttpConsent = false },
-            title = { Text("允许校内 HTTP 明文登录？") },
-            text = {
-                Text("当学校认证页 HTTPS 证书无法通过严格校验时，开启此项将通过 HTTP 提交密码，存在被窃听或记录风险。仅在可信的校园 Wi-Fi 使用。")
-            },
-            confirmButton = {
-                Button(onClick = { allowHttp = true; showHttpConsent = false }) {
-                    Text("我了解风险，允许")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showHttpConsent = false }) { Text("暂不开启") }
-            }
-        )
-    }
-
-    if (showClearConfirm) {
-        AlertDialog(
-            onDismissRequest = { showClearConfirm = false },
-            title = { Text("清除本机账号与统计记录？") },
-            text = { Text("将删除 Keystore 加密凭据、断网统计并停止后台守护服务。") },
-            confirmButton = {
-                Button(
-                    onClick = { showClearConfirm = false; onClearAccount() },
-                    colors = ButtonDefaults.buttonColors(containerColor = palette.crimson)
-                ) { Text("确认清除") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showClearConfirm = false }) { Text("取消") }
-            }
-        )
-    }
-
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        item {
-            TelemetryCard {
-                Text("CREDENTIALS // 账号与验证", color = palette.cyan, fontSize = 11.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.height(10.dp))
-
-                Text("宽带运营商 / 认证模板", color = palette.ink2, fontSize = 12.sp)
-                Spacer(Modifier.height(6.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                    Carrier.entries.forEach { c ->
-                        val selected = carrier == c
-                        Surface(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clickable { carrier = c },
-                            shape = RoundedCornerShape(8.dp),
-                            color = if (selected) palette.cyan.copy(alpha = 0.16f) else palette.surfaceInset,
-                            border = BorderStroke(1.dp, if (selected) palette.cyan else palette.border)
-                        ) {
-                            Box(modifier = Modifier.padding(vertical = 9.dp), contentAlignment = Alignment.Center) {
-                                Text(c.label, color = if (selected) palette.cyan else palette.ink2, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold)
+                            Text(ui("有未保存的更改"), Modifier.weight(1f), fontSize = 12.sp)
+                            TextButton(onClick = { edits = stored }) { Text(ui("还原")) }
+                            Button(onClick = { vm.saveConfig(draft.copy(user = draft.user.trim(), dormWifi = draft.dormWifi.trim())) }) {
+                                Text(if (language.english) "Save" else "保存并应用")
                             }
                         }
                     }
                 }
-
-                Spacer(Modifier.height(12.dp))
-                OutlinedTextField(
-                    value = user,
-                    onValueChange = { user = it },
-                    label = { Text("校园网学号（纯学号，无需 @ 后缀）") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(Modifier.height(8.dp))
-                OutlinedTextField(
-                    value = password,
-                    onValueChange = { password = it },
-                    label = { Text("校园网密码（Android Keystore 加密保存）") },
-                    singleLine = true,
-                    visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
-                    trailingIcon = {
-                        TextButton(onClick = { showPassword = !showPassword }) {
-                            Text(if (showPassword) "隐藏" else "显示", fontSize = 12.sp)
-                        }
-                    },
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Spacer(Modifier.height(12.dp))
-                Surface(
-                    color = palette.surfaceInset,
-                    shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(1.dp, palette.border)
-                ) {
-                    Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text("测试自动登录", color = palette.ink1, fontWeight = FontWeight.SemiBold, fontSize = 13.5.sp)
-                                Text("已在线时不主动注销会话，未授权不降级 HTTP。", color = palette.ink3, fontSize = 11.5.sp)
-                            }
-                            OutlinedButton(
-                                onClick = { onTestLogin(currentDraft()) },
-                                enabled = !state.testLoginBusy,
-                                shape = RoundedCornerShape(8.dp),
-                                border = BorderStroke(1.dp, palette.cyan.copy(alpha = 0.5f))
-                            ) {
-                                Text(if (state.testLoginBusy) "核验中…" else "测试登录", color = palette.cyan, fontSize = 12.sp)
-                            }
-                        }
-                        state.testLoginResult?.let { res ->
-                            val c = when {
-                                res.ok -> palette.emerald
-                                res.status == "ALREADY_ONLINE" || res.status == "WIFI_ONLY" -> palette.amber
-                                else -> palette.crimson
-                            }
-                            Text(
-                                text = "[${res.status}] ${res.message}",
-                                color = c,
-                                fontSize = 12.sp,
-                                fontFamily = FontFamily.Monospace
+                NavigationBar(containerColor = palette.surface, tonalElevation = 0.dp) {
+                    Page.entries.forEach { destination ->
+                        NavigationBarItem(
+                            selected = page == destination,
+                            onClick = { page = destination },
+                            icon = { Icon(destination.icon, null) },
+                            label = { Text(ui(destination.label), fontSize = 11.sp, maxLines = 1) },
+                            colors = NavigationBarItemDefaults.colors(
+                                indicatorColor = palette.primaryContainer,
+                                selectedIconColor = palette.primary,
+                                selectedTextColor = palette.primary
                             )
-                        }
+                        )
                     }
                 }
             }
         }
-
-        item {
-            TelemetryCard {
-                Text("WIFI & TRANSPORT // 网络范围与传输安全", color = palette.cyan, fontSize = 11.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.height(8.dp))
-
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Checkbox(checked = allowNty, onCheckedChange = { allowNty = it })
-                    Text("允许教学区 Wi-Fi（NTY）", color = palette.ink1, fontSize = 13.5.sp)
-                }
-                OutlinedTextField(
-                    value = dormWifi,
-                    onValueChange = { dormWifi = it },
-                    label = { Text("宿舍 Wi-Fi 名称（选填）") },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Spacer(Modifier.height(8.dp))
-                SettingSwitchRow(
-                    title = "免定位权限内网特征识别",
-                    desc = "未授定位权限读不到 Wi-Fi 名称时，通过 192.168.138.198 特征自动识别南铁校园网。",
-                    checked = allowPortalFp,
-                    onCheckedChange = { allowPortalFp = it }
-                )
-                HorizontalDivider(color = palette.border, modifier = Modifier.padding(vertical = 8.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text("学校认证页 HTTPS 检测", color = palette.ink1, fontWeight = FontWeight.Medium, fontSize = 13.5.sp)
-                        Text(state.httpsCheckText, color = palette.ink3, fontSize = 12.sp, fontFamily = FontFamily.Monospace)
+    ) { insets ->
+        key(page) {
+            Column(
+                Modifier.padding(insets).fillMaxSize()
+                    .background(Brush.verticalGradient(listOf(palette.primary.copy(alpha = .055f), Color.Transparent)))
+                    .verticalScroll(rememberScrollState()).padding(16.dp, 6.dp, 16.dp, 22.dp),
+                verticalArrangement = Arrangement.spacedBy(16.dp)
+            ) {
+                when (page) {
+                    Page.Overview -> Overview(state, dark, { page = it }) {
+                        vm.refreshStatus(manualRepair = true)
                     }
-                    OutlinedButton(onClick = onCheckHttps, enabled = !state.httpsBusy, shape = RoundedCornerShape(8.dp)) {
-                        Text(if (state.httpsBusy) "检测中…" else "检测 HTTPS", fontSize = 12.sp)
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
-                SettingSwitchRow(
-                    title = "允许校内 HTTP 明文登录",
-                    desc = if (allowHttp) "已显式授权校内 HTTP 登录（仅限校园网）" else "当前严格仅 HTTPS，证书失败时不发送密码",
-                    checked = allowHttp,
-                    onCheckedChange = { next ->
-                        if (next) showHttpConsent = true else allowHttp = false
-                    }
-                )
-            }
-        }
-
-        item {
-            TelemetryCard {
-                Text("GUARDIAN // 后台守护与快捷磁贴", color = palette.cyan, fontSize = 11.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.SemiBold)
-                Spacer(Modifier.height(8.dp))
-                SettingSwitchRow(
-                    title = "连入校园网自动提交认证",
-                    desc = "检测到未认证时自动登录；账号被拒自动暂停防锁号。",
-                    checked = autoLogin,
-                    onCheckedChange = { autoLogin = it }
-                )
-                HorizontalDivider(color = palette.border, modifier = Modifier.padding(vertical = 6.dp))
-                SettingSwitchRow(
-                    title = "开启后台 Wi-Fi 自动守护服务",
-                    desc = "监听 Wi-Fi 接入自动秒登（需通知权限；建议同时在「链路诊断」放行电池优化）。",
-                    checked = guardianEnabled,
-                    onCheckedChange = { next ->
-                        guardianEnabled = next
-                        if (next) {
-                            val perms = buildList {
-                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                                    add(Manifest.permission.POST_NOTIFICATIONS)
-                                }
-                                add(Manifest.permission.ACCESS_FINE_LOCATION)
-                            }
-                            permissionLauncher.launch(perms.toTypedArray())
-                        }
-                    }
-                )
-                HorizontalDivider(color = palette.border, modifier = Modifier.padding(vertical = 6.dp))
-                SettingSwitchRow(
-                    title = "仅在认证失败需要处理时通知",
-                    desc = "正常自动恢复不打扰，避免频繁弹窗。",
-                    checked = notifyOnFailure,
-                    onCheckedChange = { notifyOnFailure = it }
-                )
-                Spacer(Modifier.height(10.dp))
-                Text(
-                    "提示：下拉手机控制中心点击编辑，可添加「校园网认证」快捷磁贴，一键重连。",
-                    color = palette.ink3,
-                    fontSize = 12.sp
-                )
-            }
-        }
-
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
-                OutlinedButton(
-                    onClick = { showClearConfirm = true },
-                    shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(1.dp, palette.crimson.copy(alpha = 0.5f))
-                ) {
-                    Text("清除账号", color = palette.crimson)
-                }
-                Button(
-                    onClick = { onSave(currentDraft()) },
-                    modifier = Modifier.weight(1f),
-                    shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = palette.primaryBtnBg, contentColor = palette.primaryBtnInk)
-                ) {
-                    Text("保存并应用", fontWeight = FontWeight.SemiBold)
+                    Page.Diagnostics -> Diagnostics(state, vm::runDiagnostics)
+                    Page.History -> History(state)
+                    Page.Account -> Account(state, draft, { edits = it.copy(themeMode = ThemeMode.SYSTEM) }, vm)
+                    Page.Preferences -> Preferences(draft, { edits = it.copy(themeMode = ThemeMode.SYSTEM) }, vm::cycleTheme)
                 }
             }
-            Spacer(Modifier.height(12.dp))
         }
     }
 }
 
 @Composable
-private fun TelemetryCard(
-    borderColor: Color = LocalTelemetryPalette.current.border,
-    content: @Composable () -> Unit
-) {
-    val palette = LocalTelemetryPalette.current
+internal fun Sheet(title: String, content: @Composable ColumnScope.() -> Unit) {
     Surface(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        color = palette.surface,
-        border = BorderStroke(1.dp, borderColor)
+        Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp), shadowElevation = 1.dp,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = .55f))
     ) {
-        Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+        Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(ui(title), fontSize = 17.sp, fontWeight = FontWeight.Bold)
             content()
         }
     }
 }
 
 @Composable
-private fun ConduitCell(
-    modifier: Modifier = Modifier,
-    code: String,
-    value: String,
-    sub: String,
-    accent: Color
-) {
-    val palette = LocalTelemetryPalette.current
-    Surface(
-        modifier = modifier,
-        shape = RoundedCornerShape(10.dp),
-        color = palette.surfaceInset,
-        border = BorderStroke(1.dp, accent.copy(alpha = 0.28f))
-    ) {
-        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                Box(modifier = Modifier.size(6.dp).clip(CircleShape).background(accent))
-                Text(code, color = palette.ink3, fontSize = 10.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.SemiBold)
+internal fun Note(text: String, modifier: Modifier = Modifier) {
+    Text(ui(text), modifier, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 13.sp, lineHeight = 20.sp)
+}
+
+@Composable
+private fun Overview(state: CampusUiState, dark: Boolean, navigate: (Page) -> Unit, reconnect: () -> Unit) {
+    val snap = state.snapshot
+    val wifi = snap.wifi
+    val online = snap.internetStatus == "可访问"
+    val configure = state.config.user.isBlank()
+    var retry by remember { mutableStateOf(false) }
+    if (retry) {
+        AlertDialog(
+            onDismissRequest = { retry = false },
+            title = { Text(ui("恢复认证并重试？")) },
+            text = { Text(ui("校园网曾拒绝登录。重连会解除暂停并重新提交保存的凭据。")) },
+            dismissButton = {
+                TextButton(onClick = {
+                    retry = false
+                    navigate(Page.Account)
+                }) { Text(ui("核对账号")) }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    retry = false
+                    reconnect()
+                }) { Text(ui("已核对，重试")) }
             }
-            Text(value, color = palette.ink1, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(sub, color = palette.ink2, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        )
+    }
+    val title = when {
+        snap.busy -> "正在检测网络"
+        snap.tone == "ok" && snap.portalStatus == "已认证" -> "校园网已连接"
+        else -> snap.headline
+    }
+    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
+        Image(
+            painterResource(if (dark) R.drawable.lake_night else R.drawable.lake), null,
+            Modifier.matchParentSize(), contentScale = ContentScale.Crop, alignment = Alignment.CenterEnd
+        )
+        Canvas(Modifier.matchParentSize()) {
+            val grid = Color.White.copy(alpha = .06f)
+            val step = 32.dp.toPx()
+            for (i in 1..(size.width / step).toInt()) {
+                drawLine(grid, Offset(i * step, 0f), Offset(i * step, size.height), 1.dp.toPx())
+            }
+            for (i in 1..(size.height / step).toInt()) {
+                drawLine(grid, Offset(0f, i * step), Offset(size.width, i * step), 1.dp.toPx())
+            }
+        }
+        Column(
+            Modifier.padding(16.dp, 14.dp, 16.dp, 25.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            SignalOrb(snap, dark)
+            Text(ui(title), fontSize = 23.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+            Text(
+                when {
+                    !wifi.connected -> ui("等待无线连接")
+                    snap.portalStatus == "已认证" -> wifi.ssid.ifBlank { "Wi-Fi" } + "   ·   " + ui(state.config.carrier.label)
+                    else -> wifi.ssid.ifBlank { "Wi-Fi" }
+                },
+                Modifier.padding(vertical = 7.dp), maxLines = 1, overflow = TextOverflow.Ellipsis,
+                fontWeight = FontWeight.Medium, fontSize = 14.sp
+            )
+            Spacer(Modifier.height(10.dp))
+            Button(
+                onClick = {
+                    when {
+                        configure -> navigate(Page.Account)
+                        snap.pausedReason.isNotBlank() -> retry = true
+                        else -> reconnect()
+                    }
+                },
+                enabled = !snap.busy,
+                shape = RoundedCornerShape(11.dp),
+                elevation = ButtonDefaults.buttonElevation(defaultElevation = 3.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Color.White.copy(alpha = .94f), contentColor = Color(0xFF1051BC))
+            ) {
+                Icon(if (configure) Icons.Rounded.Person else Icons.Rounded.Refresh, null, Modifier.size(18.dp))
+                Spacer(Modifier.width(7.dp))
+                Text(ui(if (configure) "设置自动连接" else if (snap.busy) "正在检测" else "立即重连"))
+            }
+        }
+    }
+    if (!snap.busy && snap.message.isNotBlank() && snap.message != "校园网认证与多源外网检测均正常。") {
+        Note(snap.message, Modifier.padding(horizontal = 6.dp))
+    }
+    Sheet("连接详情") {
+        val gatewayLabel = ui("网关")
+        Detail(Icons.Rounded.Wifi, "无线网络", if (wifi.connected) "${wifi.signalPercent}%" else "未连接",
+            listOf(wifi.ssid, wifi.ipv4, wifi.gateway.takeIf { it.isNotBlank() }?.let { "$gatewayLabel $it" }.orEmpty()).filter(String::isNotBlank).joinToString(" · "), signal = wifi.signalPercent.takeIf { wifi.connected })
+        Detail(Icons.Rounded.VerifiedUser, "校园认证", snap.portalStatus,
+            state.config.carrier.label + " · " + if (state.config.allowHttp) "允许 HTTP" else "仅 HTTPS", snap.portalStatus == "已认证")
+        val route = when {
+            snap.route.vpnActive -> "VPN 隧道"
+            snap.route.proxyActive -> "系统代理"
+            else -> "系统直连"
+        }
+        Detail(Icons.Rounded.AccountTree, "网络路径", route,
+            snap.route.detail + (snap.dnsMs?.let { " · DNS ${it} ms" } ?: ""))
+        val results = snap.probes?.results.orEmpty().joinToString("\n") { it.label + " · " + it.detail }
+        Detail(Icons.Rounded.Public, "互联网", snap.internetStatus,
+            results.ifBlank { snap.probes?.detail.orEmpty() }, online)
+        Note("检测于 ${snap.checkedAt}" + (snap.latencyMs?.let { "   ·   延迟 $it ms" } ?: ""))
+        OutlinedButton(onClick = { navigate(Page.Diagnostics) }, modifier = Modifier.fillMaxWidth()) { Text(ui("链路诊断")) }
+    }
+    Sheet("最近动态") {
+        state.events.take(3).forEach { RecentEvent(it) }
+        if (state.events.isEmpty()) Note("暂无运行记录")
+        TextButton(onClick = { navigate(Page.History) }) { Text(ui("全部记录")) }
+    }
+}
+
+@Composable
+private fun SignalOrb(snap: NetworkSnapshot, dark: Boolean) {
+    val working = snap.busy || snap.tone == "working"
+    val healthy = snap.tone == "ok" || snap.tone == "vpn"
+    val glow = when {
+        working || healthy -> Color(0xFF147DFF)
+        snap.tone == "danger" -> Color(0xFFE13F65)
+        else -> Color(0xFFE98719)
+    }
+    Box(Modifier.size(156.dp), contentAlignment = Alignment.Center) {
+        Canvas(Modifier.matchParentSize()) {
+            val halo = size.minDimension / 2
+            val rim = Color.White.copy(alpha = if (dark) .37f else .72f)
+            drawCircle(Brush.radialGradient(listOf(glow.copy(alpha = .5f), Color.Transparent)), halo)
+            val signal = if (snap.wifi.connected) snap.wifi.signalPercent else 0
+            val active = if (dark) Color(0xFF61F6FF) else Color(0xFF1664DF)
+            repeat(100) { tick ->
+                rotate(tick * 3.6f) {
+                    drawLine(
+                        if (tick < signal) active else rim,
+                        center - Offset(0f, halo * .84f), center - Offset(0f, halo * .93f),
+                        2.dp.toPx()
+                    )
+                }
+            }
+            drawCircle(rim, halo * .76f, style = Stroke(1.dp.toPx()))
+            drawCircle(rim.copy(alpha = if (dark) .12f else .28f), halo * .65f)
+            drawCircle(rim, halo * .65f, style = Stroke(1.dp.toPx()))
+        }
+        Box(
+            Modifier.size(84.dp).clip(CircleShape)
+                .background(Brush.verticalGradient(listOf(Color(0xFF98F6FF), glow, glow)))
+                .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0x280D043A))))
+                .border(1.dp, Color.White.copy(alpha = .6f), CircleShape),
+            contentAlignment = Alignment.Center
+        ) {
+            if (working) {
+                CircularProgressIndicator(Modifier.size(34.dp), color = Color.White)
+            } else {
+                Icon(if (snap.wifi.connected) Icons.Rounded.Wifi else Icons.Rounded.WifiOff, null, Modifier.size(46.dp), Color.White)
+            }
+        }
+        if (healthy && !working) {
+            Icon(Icons.Rounded.CheckCircle, null,
+                Modifier.offset(30.dp, 30.dp).size(26.dp).background(Color.White, CircleShape), Color(0xFF05AC86))
         }
     }
 }
 
 @Composable
-private fun RadialLinkGauge(
-    percent: Int,
-    label: String,
-    accent: Color,
-    trackColor: Color,
-    ink: Color
+private fun Detail(
+    icon: ImageVector, name: String, value: String, description: String,
+    good: Boolean = false, signal: Int? = null
 ) {
-    Box(modifier = Modifier.size(64.dp), contentAlignment = Alignment.Center) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
-            val stroke = 5.dp.toPx()
-            val pad = stroke / 2f
-            val arcSize = Size(size.width - stroke, size.height - stroke)
-            drawArc(
-                color = trackColor,
-                startAngle = -90f,
-                sweepAngle = 360f,
-                useCenter = false,
-                topLeft = Offset(pad, pad),
-                size = arcSize,
-                style = Stroke(width = stroke, cap = StrokeCap.Round)
-            )
-            drawArc(
-                color = accent,
-                startAngle = -90f,
-                sweepAngle = (percent.coerceIn(5, 100) / 100f) * 360f,
-                useCenter = false,
-                topLeft = Offset(pad, pad),
-                size = arcSize,
-                style = Stroke(width = stroke, cap = StrokeCap.Round)
-            )
-        }
-        Text(label, color = ink, fontSize = 12.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.Bold)
+    var expanded by remember { mutableStateOf(false) }
+    val colors = MaterialTheme.colorScheme
+    val tint = when (icon) {
+        Icons.Rounded.VerifiedUser -> colors.secondary
+        Icons.Rounded.AccountTree -> Color(0xFF438DF9)
+        Icons.Rounded.Public -> colors.tertiary
+        else -> colors.primary
     }
-}
-
-@Composable
-private fun StatusPill(text: String, color: Color) {
-    Box(
-        modifier = Modifier
-            .clip(RoundedCornerShape(6.dp))
-            .background(color.copy(alpha = 0.14f))
-            .border(1.dp, color.copy(alpha = 0.35f), RoundedCornerShape(6.dp))
-            .padding(horizontal = 7.dp, vertical = 2.dp)
-    ) {
-        Text(text, color = color, fontSize = 10.5.sp, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.SemiBold)
-    }
-}
-
-@Composable
-private fun SettingSwitchRow(
-    title: String,
-    desc: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
-) {
-    val palette = LocalTelemetryPalette.current
     Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+            .clickable(enabled = description.isNotEmpty()) { expanded = !expanded }.padding(vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-            Text(title, color = palette.ink1, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
-            Text(desc, color = palette.ink3, fontSize = 11.5.sp, lineHeight = 16.sp)
+        Icon(icon, null, Modifier.size(38.dp).background(tint.copy(alpha = .11f), RoundedCornerShape(12.dp)).padding(9.dp), tint)
+        Text(ui(name), Modifier.weight(1f), fontSize = 14.sp)
+        if (signal != null) {
+            Row(Modifier.height(14.dp), verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                repeat(4) { i ->
+                    val bar = colors.primary.copy(alpha = if (signal > 25 * i) 1f else .2f)
+                    Box(Modifier.width(3.dp).fillMaxHeight((i + 1) / 4f).background(bar, CircleShape))
+                }
+            }
         }
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        Text(ui(value), modifier = Modifier.widthIn(max = 112.dp), color = if (good) colors.secondary else colors.onSurface, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        if (description.isNotEmpty()) Icon(
+            if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+            ui(if (expanded) "收起详情" else "展开详情"), Modifier.size(18.dp), colors.onSurfaceVariant
+        )
+    }
+    AnimatedVisibility(visible = expanded && description.isNotEmpty()) {
+        val info = if (icon == Icons.Rounded.Wifi) description else ui(description)
+        Text(info, Modifier.padding(start = 8.dp, end = 8.dp, bottom = 6.dp),
+            color = colors.onSurfaceVariant, fontSize = 13.sp, lineHeight = 20.sp)
     }
 }
 
-private fun toneColor(tone: String, palette: TelemetryPalette): Color = when (tone) {
-    "ok" -> palette.emerald
-    "vpn" -> palette.violet
-    "working" -> palette.cyan
-    "warn" -> palette.amber
-    else -> palette.crimson
+@Composable
+private fun RecentEvent(entry: EventEntry) {
+    val palette = MaterialTheme.colorScheme
+    val (icon, color) = when {
+        listOf("失败", "暂停", "异常", "拒绝", "断开", "未连接", "受限", "超时", "无法").any { it in entry.text } ->
+            Icons.Rounded.NetworkCheck to palette.tertiary
+        listOf("正常", "恢复", "已连接").any { it in entry.text } -> Icons.Rounded.Wifi to palette.secondary
+        "认证成功" in entry.text || "登录成功" in entry.text -> Icons.Rounded.VerifiedUser to palette.primary
+        else -> Icons.Rounded.History to palette.onSurfaceVariant
+    }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Icon(icon, null, Modifier.size(34.dp).background(color.copy(alpha = .1f), CircleShape).padding(8.dp), color)
+        Column {
+            Text(ui(entry.text), fontSize = 14.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Note(entry.time)
+        }
+    }
+}
+
+@Composable
+private fun Event(entry: EventEntry) {
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text(ui(entry.time), fontSize = 13.sp, color = MaterialTheme.colorScheme.primary)
+        Note(entry.text)
+    }
+}
+
+@Composable
+private fun History(state: CampusUiState) {
+    var outages by rememberSaveable { mutableStateOf(false) }
+    val format = remember { SimpleDateFormat("MM-dd HH:mm", Locale.CHINA) }
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+        FilterChip(!outages, { outages = false }, { Text(ui("运行日志")) })
+        FilterChip(outages, { outages = true }, { Text(ui("掉线记录")) })
+    }
+    Sheet(if (outages) "近 30 天" else "本次运行") {
+        if (outages) {
+            if (state.outages.isEmpty()) Note("暂无掉线记录")
+            state.outages.forEach { record ->
+                Event(EventEntry(format.format(Date(record.startEpochSec * 1000)), record.reason + " · " + record.result))
+            }
+        } else {
+            if (state.events.isEmpty()) Note("暂无运行记录")
+            state.events.forEach { Event(it) }
+        }
+    }
+}
+
+@Composable
+private fun Diagnostics(state: CampusUiState, scan: () -> Unit) {
+    val context = LocalContext.current
+    val colors = MaterialTheme.colorScheme
+    val priority = mapOf("warn" to 0, "info" to 1, "ok" to 2)
+    val sorted = state.diagItems.sortedBy { priority[it.level] }
+    var onlyIssues by remember { mutableStateOf(false) }
+    val count = sorted.count { it.level != "ok" }
+    Sheet(if (state.diagBusy) "正在检查网络" else "$count 项需要核对") {
+        if (state.diagBusy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        Note("只读检查 Wi-Fi、认证、路由与系统权限等 8 个项目。")
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Button(onClick = scan, enabled = !state.diagBusy) { Text(ui("重新检查")) }
+            FilterChip(onlyIssues, { onlyIssues = !onlyIssues }, { Text(ui("仅看待处理")) })
+        }
+    }
+    if (!state.diagBusy) {
+        Sheet("检查结果") {
+            if (onlyIssues && count == 0) Note("暂无待处理项目")
+            sorted.filter { !onlyIssues || it.level != "ok" }.forEach { item ->
+                val (status, tint) = when (item.level) {
+                    "warn" -> "异常" to colors.error
+                    "info" -> "需核对" to colors.tertiary
+                    else -> "正常" to colors.secondary
+                }
+                HorizontalDivider()
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(ui(item.title), Modifier.weight(1f), fontWeight = FontWeight.Medium)
+                    Text(ui(status), color = tint, fontSize = 13.sp)
+                }
+                Note(item.message)
+                if (!item.actionLabel.isNullOrBlank() && !item.settingsAction.isNullOrBlank()) {
+                    OutlinedButton(onClick = { openAndroidSetting(context, item.settingsAction) }) { Text(ui(item.actionLabel)) }
+                }
+            }
+        }
+    }
 }
 
 private fun openAndroidSetting(context: Context, action: String) {

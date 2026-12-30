@@ -152,7 +152,7 @@ def login(ssid, alias, data, config):
             return True
         data = secure
     elif not config.get("allow_http"):
-        raise LoginError(reason + "，未发送密码。请查看连接设置")
+        raise LoginError(reason + "，未发送密码。请查看「账号与网络」")
     page_port = 443 if secure is not None else 80
     # 使用学校网页提供的终端地址，宿舍路由器后面的本机地址可能不同。
     ip = data.get("v46ip") or data.get("ss5") or data.get("v4ip")

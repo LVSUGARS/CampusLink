@@ -1,0 +1,179 @@
+package com.lvsugars.campuslink
+
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.ui.semantics.Role
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+@Composable
+private fun Preference(title: String, detail: String, enabled: Boolean, change: (Boolean) -> Unit) {
+    Row(
+        Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(ui(title), fontWeight = FontWeight.Medium, fontSize = 15.sp)
+            Note(detail)
+        }
+        Switch(enabled, change)
+    }
+}
+
+@Composable
+internal fun Account(
+    state: CampusUiState,
+    draft: CampusConfig,
+    update: (CampusConfig) -> Unit,
+    vm: CampusViewModel
+) {
+    var showPassword by remember { mutableStateOf(false) }
+    var consent by remember { mutableStateOf(false) }
+    var clear by remember { mutableStateOf(false) }
+    Sheet("校园账号") {
+        Note("选择绑定的运营商。仅连接 Wi-Fi 时，学号和密码均留空。")
+        Carrier.entries.forEach { carrier ->
+            val selected = draft.carrier == carrier
+            Row(
+                Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(
+                    selected = selected,
+                    role = Role.RadioButton,
+                    onClick = { update(draft.copy(carrier = carrier)) }
+                ),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                RadioButton(selected, onClick = null)
+                Text(ui(carrier.label), color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+            }
+        }
+        OutlinedTextField(
+            draft.user, { update(draft.copy(user = it)) }, Modifier.fillMaxWidth(),
+            label = { Text(ui("学号")) }, isError = '@' in draft.user, singleLine = true,
+            supportingText = { Text(ui("无需输入运营商后缀")) }
+        )
+        OutlinedTextField(
+            draft.password, { update(draft.copy(password = it)) }, Modifier.fillMaxWidth(),
+            label = { Text(ui("校园网密码")) }, singleLine = true,
+            visualTransformation = if (showPassword) VisualTransformation.None else PasswordVisualTransformation(),
+            trailingIcon = {
+                TextButton(onClick = { showPassword = !showPassword }) { Text(ui(if (showPassword) "隐藏" else "显示")) }
+            }
+        )
+        Note("凭据通过 Android Keystore 加密保存。已在线时测试登录会保留当前会话。")
+        OutlinedButton(
+            onClick = { vm.testAutoLogin(draft.copy(user = draft.user.trim(), dormWifi = draft.dormWifi.trim())) },
+            enabled = !state.testLoginBusy,
+            modifier = Modifier.fillMaxWidth()
+        ) { Text(ui(if (state.testLoginBusy) "核验中…" else "测试自动登录")) }
+        state.testLoginResult?.let { Note(it.message) }
+    }
+    Sheet("信任的网络") {
+        Preference("教学区 NTY", "允许在学校 Wi-Fi 上认证", draft.allowNty) { update(draft.copy(allowNty = it)) }
+        OutlinedTextField(
+            draft.dormWifi, { update(draft.copy(dormWifi = it)) }, Modifier.fillMaxWidth(),
+            label = { Text(ui("宿舍 Wi-Fi 名称（选填）")) }, singleLine = true
+        )
+        Preference("免定位识别", "无法读取 Wi-Fi 名称时，通过校内网关特征识别校园网。", draft.allowPortalFingerprint) {
+            update(draft.copy(allowPortalFingerprint = it))
+        }
+    }
+    Sheet("传输安全") {
+        Note(state.httpsCheckText)
+        OutlinedButton(onClick = vm::checkHttps, enabled = !state.httpsBusy) {
+            Text(ui(if (state.httpsBusy) "正在检测…" else "检测 HTTPS"))
+        }
+        HorizontalDivider()
+        Preference("允许校内 HTTP 登录", "证书校验失败时，使用明文传输密码会有被窃听的风险。", draft.allowHttp) {
+            if (it) consent = true else update(draft.copy(allowHttp = false))
+        }
+    }
+    TextButton(onClick = { clear = true }) { Text(ui("清除账号与统计记录"), color = MaterialTheme.colorScheme.error) }
+    if (consent) {
+        AlertDialog(
+            onDismissRequest = { consent = false },
+            title = { Text(ui("允许校内 HTTP 明文登录？")) },
+            text = { Text(ui("当学校 HTTPS 证书校验失败时，应用将通过 HTTP 提交密码。密码可能被窃听或记录，请仅在可信校园 Wi-Fi 使用。")) },
+            dismissButton = { TextButton(onClick = { consent = false }) { Text(ui("取消")) } },
+            confirmButton = {
+                Button(onClick = {
+                    consent = false
+                    update(draft.copy(allowHttp = true))
+                }) { Text(ui("我了解风险，允许")) }
+            }
+        )
+    }
+    if (clear) {
+        AlertDialog(
+            onDismissRequest = { clear = false },
+            title = { Text(ui("清除账号与记录？")) },
+            text = { Text(ui("将删除本机加密凭据和掉线统计，并停止后台守护。")) },
+            dismissButton = { TextButton(onClick = { clear = false }) { Text(ui("取消")) } },
+            confirmButton = {
+                Button(onClick = {
+                    clear = false
+                    update(CampusConfig())
+                    vm.clearAccount()
+                }, colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)) {
+                    Text(ui("确认清除"))
+                }
+            }
+        )
+    }
+}
+
+@Composable
+internal fun Preferences(draft: CampusConfig, update: (CampusConfig) -> Unit, cycleTheme: () -> Unit) {
+    val permissions = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {}
+    Sheet("自动守护") {
+        Preference("自动认证", "连入校园网后自动登录，账号被拒时暂停提交。", draft.autoLogin) {
+            update(draft.copy(autoLogin = it))
+        }
+        HorizontalDivider()
+        Preference("后台 Wi-Fi 守护", "监听 Wi-Fi 切换。需要常驻通知，电池优化可在链路诊断中检查。", draft.guardianEnabled) { next ->
+            update(draft.copy(guardianEnabled = next))
+            if (next) {
+                val required = buildList {
+                    if (Build.VERSION.SDK_INT >= 33) add(Manifest.permission.POST_NOTIFICATIONS)
+                    add(Manifest.permission.ACCESS_COARSE_LOCATION)
+                    add(Manifest.permission.ACCESS_FINE_LOCATION)
+                }
+                permissions.launch(required.toTypedArray())
+            }
+        }
+        HorizontalDivider()
+        Preference("失败时通知", "仅在认证失败需要处理时提醒。", draft.notifyOnFailure) {
+            update(draft.copy(notifyOnFailure = it))
+        }
+    }
+    Sheet("外观与快捷操作") {
+        val language = LocalLanguage.current
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(ui("语言"), Modifier.weight(1f))
+            FilterChip(!language.english, { language.select(false) }, { Text("简体中文") })
+            Spacer(Modifier.width(6.dp))
+            FilterChip(language.english, { language.select(true) }, { Text("English") })
+        }
+        HorizontalDivider()
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(ui("界面主题"), Modifier.weight(1f))
+            OutlinedButton(onClick = cycleTheme) { Text(ui(draft.themeMode.label + " · 切换")) }
+        }
+        HorizontalDivider()
+        Text(ui("快速设置磁贴"), fontWeight = FontWeight.Medium)
+        Note("下拉系统控制中心，编辑并添加「校园网认证」磁贴，即可快速重连。")
+        Note("CampusLink v" + BuildConfig.VERSION_NAME)
+    }
+}

@@ -22,8 +22,10 @@ import diagnostics
 import monitoring
 import updates
 from tray import Tray
+from localization import Language
 
 HOME = Path(os.environ["LOCALAPPDATA"]) / "NJTSCampusLink"
+language = Language(HOME / "language.txt")
 CONFIG = HOME / "settings.bin"
 AUTH_PAUSE = HOME / "auth_pause.json"
 RUN = r"Software\Microsoft\Windows\CurrentVersion\Run"
@@ -586,7 +588,7 @@ class Panel(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.headers.get("Host") != self.server.address or self.path != "/":
             return self.reply({}, 404)
-        self.reply(PAGE.read_bytes())
+        self.reply(language.panel(PAGE.read_bytes()))
 
     def do_POST(self):
         if (
@@ -608,6 +610,12 @@ class Panel(BaseHTTPRequestHandler):
             if not 0 <= length <= 8192:
                 return self.reply({}, 400)
             form = json.loads(self.rfile.read(length) or b"{}")
+            if self.path == "/language":
+                with lock:
+                    language.select(form.get("language"))
+                    if tray:
+                        tray.update(state["message"])
+                return self.reply({})
             if self.path == "/https":
                 ssid, alias, _ = campus.wifi()
                 names = config.get("names", [])
@@ -708,7 +716,7 @@ def main():
             wake.set()
             server.shutdown()
 
-        tray = Tray(lambda: webbrowser.open(url), reconnect, power, shutdown)
+        tray = Tray(lambda: webbrowser.open(url), reconnect, power, shutdown, language.translate)
         tray.start()
         threading.Thread(target=monitoring.sample, args=(state, stop_event), daemon=True).start()
         threading.Thread(target=monitor, daemon=True).start()

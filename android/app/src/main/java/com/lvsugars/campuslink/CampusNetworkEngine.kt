@@ -252,7 +252,7 @@ class CampusNetworkEngine(private val context: Context) {
             secureJson
         } else {
             if (!config.allowHttp) {
-                throw CampusLoginException("${tlsReason}，未发送密码。请查看连接设置")
+                throw CampusLoginException("${tlsReason}，未发送密码。请查看「账号与网络」")
             }
             statusJson
         }
@@ -474,7 +474,7 @@ class CampusNetworkEngine(private val context: Context) {
                     portalStatus == "未认证" && config.user.isBlank() -> Triple(
                         "warn",
                         "校园网待认证",
-                        "请先在「连接设置」填写学号和密码，或手动打开校园认证页登录。"
+                        "请先在「账号与网络」填写学号和密码，或手动打开校园认证页登录。"
                     )
                     portalStatus == "未认证" && pausedReason.isNotEmpty() -> Triple(
                         "danger",

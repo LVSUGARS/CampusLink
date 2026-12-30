@@ -92,17 +92,18 @@ class CampusGuardianService : Service() {
         }
     }
 
+    private val language by lazy { Language.of(applicationContext) }
     private fun createChannels() {
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         nm.createNotificationChannel(
-            NotificationChannel(CHANNEL_STATUS, "后台守护状态", NotificationManager.IMPORTANCE_LOW).apply {
-                description = "显示校园网后台自动认证守护状态"
+            NotificationChannel(CHANNEL_STATUS, language.text("后台守护状态"), NotificationManager.IMPORTANCE_LOW).apply {
+                description = language.text("显示校园网后台自动认证守护状态")
                 setShowBadge(false)
             }
         )
         nm.createNotificationChannel(
-            NotificationChannel(CHANNEL_ALERT, "认证异常提醒", NotificationManager.IMPORTANCE_DEFAULT).apply {
-                description = "仅在认证被拒或自动恢复失败需要处理时通知"
+            NotificationChannel(CHANNEL_ALERT, language.text("认证异常提醒"), NotificationManager.IMPORTANCE_DEFAULT).apply {
+                description = language.text("仅在认证被拒或自动恢复失败需要处理时通知")
             }
         )
     }
@@ -118,11 +119,11 @@ class CampusGuardianService : Service() {
         )
         return NotificationCompat.Builder(this, CHANNEL_STATUS)
             .setSmallIcon(R.drawable.ic_tile_campus)
-            .setContentTitle("CampusLink 校园网守护")
-            .setContentText(text)
+            .setContentTitle(language.text("CampusLink 校园网守护"))
+            .setContentText(language.text(text))
             .setOngoing(true)
             .setContentIntent(openIntent)
-            .addAction(0, "立即重连", reconnectIntent)
+            .addAction(0, language.text("立即重连"), reconnectIntent)
             .build()
     }
 
@@ -139,9 +140,9 @@ class CampusGuardianService : Service() {
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val note = NotificationCompat.Builder(this, CHANNEL_ALERT)
             .setSmallIcon(R.drawable.ic_tile_campus)
-            .setContentTitle("校园网需要处理：$title")
-            .setContentText(body)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setContentTitle(language.text("校园网需要处理") + " · " + language.text(title))
+            .setContentText(language.text(body))
+            .setStyle(NotificationCompat.BigTextStyle().bigText(language.text(body)))
             .setAutoCancel(true)
             .setContentIntent(openIntent)
             .build()

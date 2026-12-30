@@ -7,6 +7,7 @@ plugins {
 android {
     namespace = "com.lvsugars.campuslink"
     compileSdk = 35
+    sourceSets["main"].assets.srcDir("../../locales")
 
     defaultConfig {
         applicationId = "com.lvsugars.campuslink"

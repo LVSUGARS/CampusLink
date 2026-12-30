@@ -13,15 +13,27 @@
 
 ## 界面预览
 
-面板采用纯本地离线单文件实现（仅监听 `127.0.0.1` 随机端口），断网时仍可正常打开；支持**深空暗色 / 实验钛白浅色 / 跟随系统**三态切换与窄窗口自适应。
+面板在本机离线运行（仅监听 `127.0.0.1` 随机端口），断网时仍可正常打开；支持**浅色 / 深色 / 跟随系统**三态切换与窄窗口自适应。
 
-| 状态遥测 · 深空暗色 | 状态遥测 · 实验钛白 |
-| :---: | :---: |
-| ![状态遥测深色界面](docs/screenshots/status-dark.png) | ![状态遥测浅色界面](docs/screenshots/status-light.png) |
+Windows 和 Android 默认使用简体中文。点击顶部 **EN** 切换英文，点击 **中文** 切回，也可以在偏好设置中选择语言。语言选择保存在本机，无需重新登录。两端共用仓库根目录的 `locales/en.json`，构建 Android 时请保留该目录。
 
-| 断网修复 · Windows 八项诊断矩阵 | 连接设置 · 账号验证与传输安全 |
+Select **EN** in the top bar or choose **Preferences → Language → English**. Your choice is saved on this device.
+
+以下截图使用模拟数据。概览中的刻度环表示 Wi-Fi 信号强度，圆心颜色表示连接状态。
+
+在「网络概览」点开无线网络、校园认证、网络路径或互联网查看详情。「实时流量」可切换最近 20 秒或 60 秒，悬停在曲线上或聚焦图表后按左右方向键可查看单次采样。「连接记录」可切换运行日志和掉线记录。「断网修复」会优先列出异常项目，可勾选「仅看待处理」。
+
+| 网络概览 · 夜景 | 网络概览 · 晨景 |
 | :---: | :---: |
-| ![断网修复诊断矩阵](docs/screenshots/diagnostics.png) | ![连接设置与测试自动登录](docs/screenshots/settings.png) |
+| ![网络概览深色界面](docs/screenshots/status-dark.png) | ![网络概览浅色界面](docs/screenshots/status-light.png) |
+
+| English · Dark | English · Light |
+| :---: | :---: |
+| ![Dark overview](docs/screenshots/overview-dark-en.png) | ![Light overview](docs/screenshots/overview-en.png) |
+
+| 断网修复 · Windows 八项诊断 | 账号与网络 · 账号验证与传输安全 |
+| :---: | :---: |
+| ![断网修复诊断](docs/screenshots/diagnostics.png) | ![账号与网络与测试自动登录](docs/screenshots/settings.png) |
 
 *(以上截图均来自脱敏后的本地演示环境，不含个人账号、宿舍 Wi-Fi 或真实网络信息。)*
 
@@ -62,10 +74,11 @@
 ### Windows 桌面端
 1. 前往 [Releases](https://github.com/LVSUGARS/CampusLink/releases) 下载最新 `CampusLink-Windows.zip` 并完整解压到固定目录，双击 `CampusLink.exe`（无需安装 Python）。
 2. 先通过 Windows 系统连接并保存一次目标 Wi-Fi（`NTY` 或宿舍 Wi-Fi），确认 Windows 位置权限允许读取 Wi-Fi 名称。
-3. 在面板切换到「连接设置」：选择运营商、核对信任的 Wi-Fi 名称、填写学号与密码（留空则仅重连 Wi-Fi），点击「检测 HTTPS」与「测试自动登录」核验。
-4. 开启「登录 Windows 后在后台静默启动」与「断线与唤醒后自动重连」，点击「保存并应用」即可。
+3. 在面板切换到「账号与网络」：选择运营商、核对信任的 Wi-Fi 名称、填写学号与密码（留空则仅重连 Wi-Fi），点击「检测 HTTPS」与「测试自动登录」核验。
+4. 进入「偏好设置」，开启「登录 Windows 后启动」与「断线后自动重连」，点击「保存并应用」即可。
 
 ### Android 手机端（`android/`）
+- 底部导航可切换概览、诊断、记录、账号与偏好。在「账号」填写认证信息，在「偏好」配置后台 Wi-Fi 守护，点击「保存并应用」。
 - 原生 Kotlin + Jetpack Compose 实现，复用与 Windows 端一致的 NJTS Dr.COM 认证协议、多源容错、VPN 物理 Wi-Fi 绑定、Android Keystore AES-256-GCM 硬件加密存储、免定位特征识别、快捷设置磁贴（Quick Settings Tile）与后台 Wi-Fi 自动守护。
 - 每次提交至 `android/` 均由 [Android APK Build](https://github.com/LVSUGARS/CampusLink/actions/workflows/android-build.yml) 自动运行单元测试并编译 `CampusLink-Android-debug.apk`（可直接下载安装测试）与未签名 Release APK。
 
@@ -76,7 +89,7 @@
 - **仅本机回环监听**：面板监听 `127.0.0.1` 随机端口，采用随机访问令牌与严格 `Content-Security-Policy` 防护。
 - **本机加密存储**：配置存于 `%LOCALAPPDATA%\NJTSCampusLink\settings.bin`，使用当前 Windows 用户的 DPAPI 加密，不上传任何服务器。
 - **最小化记录**：`outages.json` 仅保存断网时间、原因分类与恢复结果；`auth_pause.json` 仅存凭据 SHA-256 指纹用于防重启重复提交，不含明文账号密码。
-- **完整卸载**：先在「连接设置」点击「清除账号」（同时移除登录自启、凭据与统计），再「退出程序」，最后删除程序目录即可。
+- **完整卸载**：先在「账号与网络」点击「清除本机账号与统计记录」（同时移除登录自启、凭据与统计），再到「偏好设置」点击「退出 CampusLink」，最后删除程序目录即可。
 
 更多安全说明见 [SECURITY.md](SECURITY.md)，版本变更记录见 [CHANGELOG.md](CHANGELOG.md)。
 
@@ -101,7 +114,7 @@ Compress-Archive -Path dist\CampusLink.exe,使用说明.txt,LICENSE,licenses -De
 | `diagnostics.py` | Windows 八项只读诊断、分级修复与 HOSTS 备份/恢复 |
 | `monitoring.py` / `tray.py` | ICMP 网络质量采样、掉线统计、系统托盘与电源事件守护 |
 | `updates.py` / `CampusLink.spec` | GitHub 正式版更新、SHA-256 摘要校验、进程接替与打包配置 |
-| `index.html` | 纯本地离线科技遥测面板（单文件 HTML/CSS/JS） |
+| `index.html` | 本地离线网络控制台（单文件 HTML/CSS/JS） |
 | `test_campus.py` | 40 项单元测试与稳定性回归套件 |
 
 ---

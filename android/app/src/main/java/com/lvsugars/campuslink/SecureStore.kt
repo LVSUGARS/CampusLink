@@ -24,7 +24,7 @@ data class CampusConfig(
     val autoLogin: Boolean = true,
     val guardianEnabled: Boolean = false,
     val notifyOnFailure: Boolean = true,
-    val themeMode: ThemeMode = ThemeMode.DARK
+    val themeMode: ThemeMode = ThemeMode.SYSTEM
 ) {
     val allowedSsids: List<String>
         get() = buildList {

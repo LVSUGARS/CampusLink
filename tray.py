@@ -12,7 +12,8 @@ REFRESH = wc.WM_APP + 11
 
 
 class Tray:
-    def __init__(self, show, reconnect, power, exit_app):
+    def __init__(self, show, reconnect, power, exit_app, translate=str):
+        self.translate = translate
         self.show, self.reconnect = show, reconnect
         self.power, self.exit_app = power, exit_app
         self.text = "正在检测网络"
@@ -72,8 +73,8 @@ class Tray:
             flags |= gui.NIF_INFO
         try:
             gui.Shell_NotifyIcon(operation, (self.hwnd, 1, flags, CALLBACK, self.icon,
-                                 "校园网助手 · " + self.text[:48], self.pending[:120],
-                                 10000, "校园网需要处理", gui.NIIF_WARNING))
+                                 self.translate("校园网助手 ·") + " " + self.translate(self.text)[:48], self.translate(self.pending)[:120],
+                                 10000, self.translate("校园网需要处理"), gui.NIIF_WARNING))
             self.pending = ""
         except gui.error:
             # 登录时 Explorer 可能尚未启动，收到 TaskbarCreated 后再添加。
@@ -82,10 +83,10 @@ class Tray:
     def menu(self):
         menu = gui.CreatePopupMenu()
         try:
-            gui.AppendMenu(menu, wc.MF_GRAYED, 0, self.text[:55].replace("&", "&&"))
+            gui.AppendMenu(menu, wc.MF_GRAYED, 0, self.translate(self.text)[:55].replace("&", "&&"))
             gui.AppendMenu(menu, wc.MF_SEPARATOR, 0, "")
             for i, text in enumerate(("打开面板", "立即重连", "退出程序"), 1):
-                gui.AppendMenu(menu, wc.MF_STRING, i, text)
+                gui.AppendMenu(menu, wc.MF_STRING, i, self.translate(text))
             gui.SetForegroundWindow(self.hwnd)
             x, y = gui.GetCursorPos()
             gui.TrackPopupMenu(menu, wc.TPM_RIGHTBUTTON, x, y, 0, self.hwnd, None)

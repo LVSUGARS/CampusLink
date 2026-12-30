@@ -46,9 +46,10 @@ class CampusTileService : TileService() {
     private fun setTile(state: Int, subtitle: String) {
         val tile = qsTile ?: return
         tile.state = state
-        tile.label = "校园网"
+        val language = Language.of(applicationContext)
+        tile.label = if (language.english) "CampusLink" else "校园网"
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            tile.subtitle = subtitle
+            tile.subtitle = language.text(subtitle)
         }
         tile.updateTile()
     }
