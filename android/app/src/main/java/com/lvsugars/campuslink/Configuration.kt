@@ -4,8 +4,13 @@ import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -14,6 +19,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -44,19 +51,40 @@ internal fun Account(
     var clear by remember { mutableStateOf(false) }
     Sheet("校园账号") {
         Note("选择绑定的运营商。仅连接 Wi-Fi 时，学号和密码均留空。")
-        Carrier.entries.forEach { carrier ->
-            val selected = draft.carrier == carrier
-            Row(
-                Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(
-                    selected = selected,
-                    role = Role.RadioButton,
-                    onClick = { update(draft.copy(carrier = carrier)) }
-                ),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                RadioButton(selected, onClick = null)
-                Text(ui(carrier.label), color = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
+        val colors = MaterialTheme.colorScheme
+        Surface(
+            Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(13.dp),
+            color = colors.background,
+            border = BorderStroke(1.dp, colors.outlineVariant)
+        ) {
+            Row(Modifier.padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Carrier.entries.forEach { carrier ->
+                    val selected = draft.carrier == carrier
+                    val pillShape = RoundedCornerShape(9.dp)
+                    Box(
+                        Modifier.weight(1f).heightIn(min = 40.dp).clip(pillShape)
+                            .background(if (selected) colors.surface else colors.background)
+                            .then(if (selected) Modifier.border(1.dp, colors.primary.copy(alpha = .35f), pillShape) else Modifier)
+                            .selectable(
+                                selected = selected,
+                                role = Role.RadioButton,
+                                onClick = { update(draft.copy(carrier = carrier)) }
+                            )
+                            .padding(horizontal = 6.dp, vertical = 8.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            ui(carrier.label),
+                            color = if (selected) colors.primary else colors.onSurfaceVariant,
+                            fontSize = 13.sp,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            textAlign = TextAlign.Center
+                        )
+                    }
+                }
             }
         }
         OutlinedTextField(
@@ -78,7 +106,18 @@ internal fun Account(
             enabled = !state.testLoginBusy,
             modifier = Modifier.fillMaxWidth()
         ) { Text(ui(if (state.testLoginBusy) "核验中…" else "测试自动登录")) }
-        state.testLoginResult?.let { Note(it.message) }
+        state.testLoginResult?.let { res ->
+            val toneColor = if (res.ok) colors.secondary else colors.tertiary
+            val resultShape = RoundedCornerShape(12.dp)
+            Box(
+                Modifier.fillMaxWidth().clip(resultShape)
+                    .background(toneColor.copy(alpha = .10f))
+                    .border(1.dp, toneColor.copy(alpha = .30f), resultShape)
+                    .padding(12.dp)
+            ) {
+                Text(ui(res.message), color = colors.onSurface, fontSize = 13.sp, lineHeight = 19.sp)
+            }
+        }
     }
     Sheet("信任的网络") {
         Preference("教学区 NTY", "允许在学校 Wi-Fi 上认证", draft.allowNty) { update(draft.copy(allowNty = it)) }
@@ -100,7 +139,13 @@ internal fun Account(
             if (it) consent = true else update(draft.copy(allowHttp = false))
         }
     }
-    TextButton(onClick = { clear = true }) { Text(ui("清除账号与统计记录"), color = MaterialTheme.colorScheme.error) }
+    OutlinedButton(
+        onClick = { clear = true },
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = .38f)),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
+    ) { Text(ui("清除账号与统计记录"), fontWeight = FontWeight.Medium) }
     if (consent) {
         AlertDialog(
             onDismissRequest = { consent = false },

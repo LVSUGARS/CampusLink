@@ -241,10 +241,22 @@ private fun Overview(state: CampusUiState, dark: Boolean, navigate: (Page) -> Un
         snap.tone == "ok" && snap.portalStatus == "已认证" -> "校园网已连接"
         else -> snap.headline
     }
-    Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)), contentAlignment = Alignment.Center) {
+    val heroBorder = if (dark) Color(0xFF274464) else Color(0x99B8D3EC)
+    Box(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).border(1.dp, heroBorder, RoundedCornerShape(18.dp)),
+        contentAlignment = Alignment.Center
+    ) {
         Image(
             painterResource(if (dark) R.drawable.lake_night else R.drawable.lake), null,
             Modifier.matchParentSize(), contentScale = ContentScale.Crop, alignment = Alignment.CenterEnd
+        )
+        Box(
+            Modifier.matchParentSize().background(
+                Brush.verticalGradient(
+                    if (dark) listOf(Color(0x14050C1A), Color(0x5C060E1E), Color(0xA8060E1E))
+                    else listOf(Color(0x0AFFFFFF), Color(0x52F0F7FF), Color(0x99EBF5FF))
+                )
+            )
         )
         Canvas(Modifier.matchParentSize()) {
             val grid = Color.White.copy(alpha = .06f)
@@ -257,21 +269,42 @@ private fun Overview(state: CampusUiState, dark: Boolean, navigate: (Page) -> Un
             }
         }
         Column(
-            Modifier.padding(16.dp, 14.dp, 16.dp, 25.dp),
+            Modifier.padding(16.dp, 16.dp, 16.dp, 24.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             SignalOrb(snap, dark)
             Text(ui(title), fontSize = 23.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-            Text(
-                when {
-                    !wifi.connected -> ui("等待无线连接")
-                    snap.portalStatus == "已认证" -> wifi.ssid.ifBlank { "Wi-Fi" } + "   ·   " + ui(state.config.carrier.label)
-                    else -> wifi.ssid.ifBlank { "Wi-Fi" }
-                },
-                Modifier.padding(vertical = 7.dp), maxLines = 1, overflow = TextOverflow.Ellipsis,
-                fontWeight = FontWeight.Medium, fontSize = 14.sp
-            )
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(8.dp))
+            val dotColor = when {
+                snap.busy || snap.tone == "working" -> MaterialTheme.colorScheme.primary
+                snap.tone == "danger" -> MaterialTheme.colorScheme.error
+                snap.tone == "ok" || snap.tone == "vpn" -> MaterialTheme.colorScheme.secondary
+                else -> MaterialTheme.colorScheme.tertiary
+            }
+            Surface(
+                shape = CircleShape,
+                color = if (dark) Color(0xA60A1930) else Color(0xC8FFFFFF),
+                border = BorderStroke(1.dp, if (dark) Color(0x3D91D4FF) else Color(0xD8FFFFFF))
+            ) {
+                Row(
+                    Modifier.padding(horizontal = 13.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Box(Modifier.size(7.dp).background(dotColor, CircleShape))
+                    Text(
+                        when {
+                            !wifi.connected -> ui("等待无线连接")
+                            snap.portalStatus == "已认证" -> wifi.ssid.ifBlank { "Wi-Fi" } + " · " + ui(state.config.carrier.label)
+                            else -> wifi.ssid.ifBlank { "Wi-Fi" }
+                        },
+                        maxLines = 1, overflow = TextOverflow.Ellipsis,
+                        color = if (dark) Color(0xFFE3F3FF) else Color(0xFF1F3554),
+                        fontWeight = FontWeight.SemiBold, fontSize = 13.sp
+                    )
+                }
+            }
+            Spacer(Modifier.height(16.dp))
             Button(
                 onClick = {
                     when {
@@ -281,13 +314,17 @@ private fun Overview(state: CampusUiState, dark: Boolean, navigate: (Page) -> Un
                     }
                 },
                 enabled = !snap.busy,
-                shape = RoundedCornerShape(11.dp),
-                elevation = ButtonDefaults.buttonElevation(defaultElevation = 3.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color.White.copy(alpha = .94f), contentColor = Color(0xFF1051BC))
+                shape = RoundedCornerShape(12.dp),
+                border = BorderStroke(1.dp, if (dark) Color(0x7863CAFF) else Color(0x28125CDC)),
+                elevation = ButtonDefaults.buttonElevation(defaultElevation = if (dark) 2.dp else 3.dp),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = if (dark) Color(0xD6123056) else Color(0xF5FFFFFF),
+                    contentColor = if (dark) Color(0xFFEEF7FF) else Color(0xFF1051BC)
+                )
             ) {
                 Icon(if (configure) Icons.Rounded.Person else Icons.Rounded.Refresh, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(7.dp))
-                Text(ui(if (configure) "设置自动连接" else if (snap.busy) "正在检测" else "立即重连"))
+                Text(ui(if (configure) "设置自动连接" else if (snap.busy) "正在检测" else "立即重连"), fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -496,6 +533,18 @@ private fun Diagnostics(state: CampusUiState, scan: () -> Unit) {
     Sheet(if (state.diagBusy) "正在检查网络" else "$count 项需要核对") {
         if (state.diagBusy) LinearProgressIndicator(Modifier.fillMaxWidth())
         Note("只读检查 Wi-Fi、认证、路由与系统权限等 8 个项目。")
+        if (!state.diagBusy && state.diagItems.isNotEmpty()) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                state.diagItems.forEach { item ->
+                    val segColor = when (item.level) {
+                        "warn" -> colors.error
+                        "info" -> colors.tertiary
+                        else -> colors.secondary
+                    }
+                    Box(Modifier.weight(1f).height(6.dp).clip(CircleShape).background(segColor))
+                }
+            }
+        }
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
             Button(onClick = scan, enabled = !state.diagBusy) { Text(ui("重新检查")) }
             FilterChip(onlyIssues, { onlyIssues = !onlyIssues }, { Text(ui("仅看待处理")) })
@@ -510,14 +559,28 @@ private fun Diagnostics(state: CampusUiState, scan: () -> Unit) {
                     "info" -> "需核对" to colors.tertiary
                     else -> "正常" to colors.secondary
                 }
-                HorizontalDivider()
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Text(ui(item.title), Modifier.weight(1f), fontWeight = FontWeight.Medium)
-                    Text(ui(status), color = tint, fontSize = 13.sp)
-                }
-                Note(item.message)
-                if (!item.actionLabel.isNullOrBlank() && !item.settingsAction.isNullOrBlank()) {
-                    OutlinedButton(onClick = { openAndroidSetting(context, item.settingsAction) }) { Text(ui(item.actionLabel)) }
+                val itemShape = RoundedCornerShape(13.dp)
+                Column(
+                    Modifier.fillMaxWidth().clip(itemShape)
+                        .background(tint.copy(alpha = .07f))
+                        .border(1.dp, tint.copy(alpha = .24f), itemShape)
+                        .padding(13.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(ui(item.title), Modifier.weight(1f), fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                        Surface(shape = CircleShape, color = tint.copy(alpha = .15f)) {
+                            Text(
+                                ui(status),
+                                Modifier.padding(horizontal = 9.dp, vertical = 2.dp),
+                                color = tint, fontSize = 11.sp, fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
+                    Note(item.message)
+                    if (!item.actionLabel.isNullOrBlank() && !item.settingsAction.isNullOrBlank()) {
+                        OutlinedButton(onClick = { openAndroidSetting(context, item.settingsAction) }) { Text(ui(item.actionLabel)) }
+                    }
                 }
             }
         }

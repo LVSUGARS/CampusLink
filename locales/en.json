@@ -723,5 +723,9 @@
   "今日": "Today",
   "当前位置": "Location",
   "位置权限": "Location access",
-  "电池优化": "Battery optimization"
+  "电池优化": "Battery optimization",
+  "峰值": "Peak",
+  "DNS 正常": "DNS OK",
+  "校内直连物理网卡": "Campus direct via Wi-Fi",
+  "多源正常": "All checks OK"
 }
