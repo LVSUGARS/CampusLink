@@ -753,7 +753,7 @@
   "校区与认证档案": "Campus profile",
   "校区档案": "Campus profile",
   "浦口校区": "Pukou Campus",
-  "多校区通用": "Multi-campus",
+  "多校区通用": "All campuses",
   "自定义网关": "Custom portal",
   "南京铁道职院 · 浦口": "NJTS · Pukou",
   "选择校区档案与已绑定的运营商。学号和密码都留空时，仅重连 Wi-Fi。": "Choose a campus profile and provider. Leave ID and password blank for Wi-Fi only.",
@@ -932,6 +932,13 @@
   "配置已生效，正在自动检测网络": "Settings applied. Checking connection…",
   "浦口校区网页登录需要开启此项。HTTP 会明文发送密码，请仅在可信校园网使用。": "Pukou Campus web sign-in requires this option. HTTP sends passwords in plain text. Use it only on a trusted campus network.",
   "浦口校区网页登录需要开启 HTTP。仅连接 Wi-Fi 时无需开启。": "Pukou Campus web sign-in requires HTTP. Leave it off for Wi-Fi only.",
+  "未发送密码。请返回上一步，在可信校园网内确认风险并开启 HTTP 登录。": "No password was sent. Go back one step and review the HTTP sign-in risk. Enable it only on a trusted campus network.",
+  "1 · 校区与账号": "1 · Campus and account",
+  "2 · 信任的网络": "2 · Trusted Wi-Fi",
+  "3 · 测试连接": "3 · Test connection",
+  "配置账号与网络": "Account setup",
+  "开始配置": "Start setup",
+  "开启 HTTP 登录": "Enable HTTP sign-in",
   "前往 HTTP 设置": "Review HTTP settings",
   "保存失败，请检查必填项": "Failed to save. Check required fields."
 }

@@ -43,12 +43,13 @@ internal fun Account(
     state: CampusUiState,
     draft: CampusConfig,
     update: (CampusConfig) -> Unit,
-    vm: CampusViewModel
+    vm: CampusViewModel,
+    enableHttp: () -> Unit,
+    testLogin: () -> Unit
 ) {
     var showPassword by remember { mutableStateOf(false) }
-    var consent by remember { mutableStateOf(false) }
     var clear by remember { mutableStateOf(false) }
-    Sheet("校园账号") {
+    Sheet("1 · 校区与账号") {
         val colors = MaterialTheme.colorScheme
         Note("选择校区档案与绑定的运营商。仅连接 Wi-Fi 时，学号和密码均留空。")
         val campusOptions = listOf(
@@ -157,30 +158,13 @@ internal fun Account(
                     else "证书校验失败时，使用明文传输密码会有被窃听的风险。",
                     draft.allowHttp
                 ) {
-                    if (it) consent = true else update(draft.copy(allowHttp = false))
+                    if (it) enableHttp() else update(draft.copy(allowHttp = false))
                 }
             }
         }
         Note("凭据通过 Android Keystore 加密保存。已在线时测试登录会保留当前会话。")
-        OutlinedButton(
-            onClick = { vm.testAutoLogin(draft.copy(user = draft.user.trim(), dormWifi = draft.dormWifi.trim())) },
-            enabled = !state.testLoginBusy,
-            modifier = Modifier.fillMaxWidth()
-        ) { Text(ui(if (state.testLoginBusy) "核验中…" else "测试自动登录")) }
-        state.testLoginResult?.let { res ->
-            val toneColor = if (res.ok) colors.secondary else colors.tertiary
-            val resultShape = RoundedCornerShape(12.dp)
-            Box(
-                Modifier.fillMaxWidth().clip(resultShape)
-                    .background(toneColor.copy(alpha = .10f))
-                    .border(1.dp, toneColor.copy(alpha = .30f), resultShape)
-                    .padding(12.dp)
-            ) {
-                Text(ui(res.message), color = colors.onSurface, fontSize = 13.sp, lineHeight = 19.sp)
-            }
-        }
     }
-    Sheet("信任的网络") {
+    Sheet("2 · 信任的网络") {
         Preference("教学区 NTY", "允许在学校 Wi-Fi 上认证", draft.allowNty) { update(draft.copy(allowNty = it)) }
         OutlinedTextField(
             draft.dormWifi, { update(draft.copy(dormWifi = it)) }, Modifier.fillMaxWidth(),
@@ -214,7 +198,26 @@ internal fun Account(
             update(draft.copy(allowPortalFingerprint = it))
         }
     }
-    Sheet("传输安全") {
+    Sheet("3 · 测试连接") {
+        val colors = MaterialTheme.colorScheme
+        OutlinedButton(
+            onClick = testLogin,
+            enabled = !state.testLoginBusy,
+            modifier = Modifier.fillMaxWidth()
+        ) { Text(ui(if (state.testLoginBusy) "核验中…" else "测试自动登录")) }
+        state.testLoginResult?.let { res ->
+            val toneColor = if (res.ok) colors.secondary else colors.tertiary
+            val resultShape = RoundedCornerShape(12.dp)
+            Box(
+                Modifier.fillMaxWidth().clip(resultShape)
+                    .background(toneColor.copy(alpha = .10f))
+                    .border(1.dp, toneColor.copy(alpha = .30f), resultShape)
+                    .padding(12.dp)
+            ) {
+                Text(ui(res.message), color = colors.onSurface, fontSize = 13.sp, lineHeight = 19.sp)
+            }
+        }
+        HorizontalDivider()
         Note(state.httpsCheckText)
         OutlinedButton(onClick = vm::checkHttps, enabled = !state.httpsBusy) {
             Text(ui(if (state.httpsBusy) "正在检测…" else "检测 HTTPS"))
@@ -227,20 +230,6 @@ internal fun Account(
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.error.copy(alpha = .38f)),
         colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error)
     ) { Text(ui("清除账号与统计记录"), fontWeight = FontWeight.Medium) }
-    if (consent) {
-        AlertDialog(
-            onDismissRequest = { consent = false },
-            title = { Text(ui("允许校内 HTTP 明文登录？")) },
-            text = { Text(ui("当学校 HTTPS 证书校验失败时，应用将通过 HTTP 提交密码。密码可能被窃听或记录，请仅在可信校园 Wi-Fi 使用。")) },
-            dismissButton = { TextButton(onClick = { consent = false }) { Text(ui("取消")) } },
-            confirmButton = {
-                Button(onClick = {
-                    consent = false
-                    update(draft.copy(allowHttp = true))
-                }) { Text(ui("我了解风险，允许")) }
-            }
-        )
-    }
     if (clear) {
         AlertDialog(
             onDismissRequest = { clear = false },

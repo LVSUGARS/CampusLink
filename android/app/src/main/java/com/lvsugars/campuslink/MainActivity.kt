@@ -92,11 +92,14 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+private val CampusConfig.needsHttp: Boolean
+    get() = campusId == "njts-pukou" && user.isNotBlank() && !allowHttp
+
 private enum class Page(val title: String, val label: String, val icon: ImageVector) {
     Overview("网络概览", "概览", Icons.Rounded.Dashboard),
     Diagnostics("链路诊断", "诊断", Icons.Rounded.NetworkCheck),
     History("连接记录", "记录", Icons.Rounded.History),
-    Account("账号与网络", "账号", Icons.Rounded.PersonOutline),
+    Account("配置账号与网络", "配置", Icons.Rounded.ManageAccounts),
     Preferences("偏好设置", "偏好", Icons.Rounded.Tune)
 }
 
@@ -111,6 +114,28 @@ private fun CampusLinkApp(vm: CampusViewModel, state: CampusUiState, dark: Boole
     val stored = state.config.copy(themeMode = ThemeMode.SYSTEM)
     var edits by remember(stored) { mutableStateOf(stored) }
     val draft = edits.copy(themeMode = state.config.themeMode)
+    var pendingHttp by remember { mutableStateOf<((CampusConfig) -> Unit)?>(null) }
+    val form = draft.copy(user = draft.user.trim(), dormWifi = draft.dormWifi.trim())
+    fun submit(action: (CampusConfig) -> Unit) {
+        if (form.needsHttp) pendingHttp = action else action(form)
+    }
+    if (pendingHttp != null) {
+        AlertDialog(
+            onDismissRequest = { pendingHttp = null },
+            title = { Text(ui("允许校内 HTTP 明文登录？")) },
+            text = { Text(ui(if (draft.campusId == "njts-pukou")
+                "浦口校区网页登录需要开启此项。HTTP 会明文发送密码，请仅在可信校园网使用。"
+                else "当学校 HTTPS 证书校验失败时，应用将通过 HTTP 提交密码。密码可能被窃听或记录，请仅在可信校园 Wi-Fi 使用。")) },
+            dismissButton = { TextButton(onClick = { pendingHttp = null }) { Text(ui("取消")) } },
+            confirmButton = {
+                Button(onClick = {
+                    edits = edits.copy(allowHttp = true)
+                    pendingHttp?.invoke(form.copy(allowHttp = true))
+                    pendingHttp = null
+                }) { Text(ui("我了解风险，允许")) }
+            }
+        )
+    }
     BackHandler(page != Page.Overview) { page = Page.Overview }
     LaunchedEffect(state.toastMessage) {
         state.toastMessage?.let {
@@ -182,7 +207,7 @@ private fun CampusLinkApp(vm: CampusViewModel, state: CampusUiState, dark: Boole
                         ) {
                             Text(ui("有未保存的更改"), Modifier.weight(1f), fontSize = 12.sp)
                             TextButton(onClick = { edits = stored }) { Text(ui("还原")) }
-                            Button(onClick = { vm.saveConfig(draft.copy(user = draft.user.trim(), dormWifi = draft.dormWifi.trim())) }) {
+                            Button(onClick = { submit(vm::saveConfig) }) {
                                 Text(if (language.english) "Save" else "保存并应用")
                             }
                         }
@@ -200,7 +225,7 @@ private fun CampusLinkApp(vm: CampusViewModel, state: CampusUiState, dark: Boole
                             selected = page == destination,
                             onClick = { page = destination },
                             icon = { Icon(destination.icon, null) },
-                            label = { Text(ui(destination.label), fontSize = 11.sp, maxLines = 1) },
+                            label = { Text(if (language.english && destination == Page.Account) "Setup" else ui(destination.label), fontSize = 11.sp, maxLines = 1) },
                             colors = NavigationBarItemDefaults.colors(
                                 indicatorColor = palette.primaryContainer,
                                 selectedIconColor = palette.primary,
@@ -225,7 +250,11 @@ private fun CampusLinkApp(vm: CampusViewModel, state: CampusUiState, dark: Boole
                     }
                     Page.Diagnostics -> Diagnostics(state, vm::runDiagnostics, vm::runDnsBenchmark)
                     Page.History -> History(state)
-                    Page.Account -> Account(state, draft, { edits = it.copy(themeMode = ThemeMode.SYSTEM) }, vm)
+                    Page.Account -> Account(
+                        state, draft, { edits = it.copy(themeMode = ThemeMode.SYSTEM) }, vm,
+                        enableHttp = { pendingHttp = {} },
+                        testLogin = { submit(vm::testAutoLogin) }
+                    )
                     Page.Preferences -> Preferences(draft, { edits = it.copy(themeMode = ThemeMode.SYSTEM) }, vm::cycleTheme)
                 }
             }
@@ -256,7 +285,7 @@ private fun Overview(state: CampusUiState, dark: Boolean, navigate: (Page) -> Un
     val snap = state.snapshot
     val wifi = snap.wifi
     val online = snap.internetStatus == "可访问"
-    val configure = state.config.user.isBlank()
+    val configure = state.config.user.isBlank() || state.config.needsHttp
     val compact = LocalConfiguration.current.screenHeightDp < 700
     var retry by remember { mutableStateOf(false) }
     if (retry) {
@@ -360,13 +389,13 @@ private fun Overview(state: CampusUiState, dark: Boolean, navigate: (Page) -> Un
                 border = BorderStroke(1.dp, if (dark) Color(0x7863CAFF) else Color(0x28125CDC)),
                 elevation = ButtonDefaults.buttonElevation(defaultElevation = if (dark) 2.dp else 3.dp),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = if (dark) Color(0xD6123056) else Color(0xF5FFFFFF),
-                    contentColor = if (dark) Color(0xFFEEF7FF) else Color(0xFF1051BC)
+                    containerColor = if (configure) MaterialTheme.colorScheme.primary else if (dark) Color(0xD6123056) else Color(0xF5FFFFFF),
+                    contentColor = if (configure) MaterialTheme.colorScheme.onPrimary else if (dark) Color(0xFFEEF7FF) else Color(0xFF1051BC)
                 )
             ) {
                 Icon(if (configure) Icons.Rounded.Person else Icons.Rounded.Refresh, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(7.dp))
-                Text(ui(if (configure) "设置自动连接" else if (snap.busy) "正在检测" else "立即重连"), fontWeight = FontWeight.SemiBold)
+                Text(ui(if (state.config.needsHttp) "开启 HTTP 登录" else if (configure) "开始配置" else if (snap.busy) "正在检测" else "立即重连"), fontWeight = FontWeight.SemiBold)
             }
         }
     }

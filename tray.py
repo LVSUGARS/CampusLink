@@ -42,11 +42,6 @@ _SKIP_SIBLING_CLASSES = frozenset(
         "Windows.UI.Input.InputSite.WindowClass",
         "Windows.UI.Core.CoreWindow",
         "CampusLinkTaskbarBand",
-        "Start",
-        "TrayDummySearchControl",
-        "ReBarWindow32",
-        "MSTaskSwWClass",
-        "MSTaskListWClass",
     }
 )
 
@@ -186,64 +181,82 @@ def _build_status_hicon(tone="ok", size=32):
     return hicon or None
 
 
+def _taskbar_visible(bar_rect, monitor, foreground=None):
+    """仅使用当前显示器上完整展开的水平任务栏。"""
+    bl, bt, br, bb = bar_rect
+    ml, mt, mr, mb = monitor
+    if br - bl < 300 or not 24 <= bb - bt < br - bl:
+        return False
+    if bl < ml or bt < mt or br > mr or bb > mb:
+        return False
+    if foreground:
+        l, t, r, b = foreground
+        if l <= ml and t <= mt and r >= mr and b >= mb:
+            return False
+    return True
+
+
+def _taskbar_gap(bar_rect, tray_rect, siblings, width_ratio):
+    bl, bt, br, bb = bar_rect
+    tl, tt, tr, tb = tray_rect
+    if not bl < tl < tr <= br or tt >= bb or tb <= bt:
+        return None
+    left, right = (bl + br) // 2 + 40, tl
+    height = bb - bt
+    preferred = max(92, min(192, round(height * width_ratio)))
+    # 从托盘向左找空位，给系统按钮和第三方组件留出间距。
+    for l, t, r, b in sorted(siblings, key=lambda rect: rect[2], reverse=True):
+        if t >= bb or b <= bt or r <= left or l >= right or r <= l:
+            continue
+        if right - r >= 84 + 14:
+            left = r + 8
+            break
+        right = l
+    width = min(preferred, right - left - 6)
+    if width < 84:
+        return None
+    return right - width - 6, bt, width, height
+
+
 def _find_taskbar_slot(width_ratio=3.15):
-    """计算 Windows 任务栏右侧（紧邻系统托盘与其他右侧小组件左侧）的精确嵌入坐标。"""
-    bar = gui.FindWindow("Shell_TrayWnd", None)
-    if not bar:
-        return None
     try:
-        bl, bt, br, bb = gui.GetWindowRect(bar)
-    except gui.error:
-        return None
-    bar_w, bar_h = br - bl, bb - bt
-    if bar_w < 300 or bar_h < 24:
-        return None
+        bar = gui.FindWindow("Shell_TrayWnd", None)
+        if not bar or not gui.IsWindowVisible(bar):
+            return None
+        display = win32api.MonitorFromWindow(bar, wc.MONITOR_DEFAULTTONULL)
+        if not display:
+            return None
+        monitor = win32api.GetMonitorInfo(display)["Monitor"]
+        rect = gui.GetWindowRect(bar)
+        fg = gui.GetForegroundWindow()
+        foreground = None
+        if fg and gui.GetClassName(fg) not in ("Progman", "WorkerW", "Shell_TrayWnd", "Shell_SecondaryTrayWnd"):
+            # 最大化的普通窗口也可能占满自动隐藏任务栏的显示器。
+            style = gui.GetWindowLong(fg, wc.GWL_STYLE)
+            if not (style & wc.WS_MAXIMIZE and style & wc.WS_CAPTION):
+                foreground = gui.GetWindowRect(fg)
+        if not _taskbar_visible(rect, monitor, foreground):
+            return None
+        tray = gui.FindWindowEx(bar, 0, "TrayNotifyWnd", None)
+        if not tray or not gui.IsWindowVisible(tray):
+            return None
+        siblings = []
 
-    tray_w = gui.FindWindowEx(bar, 0, "TrayNotifyWnd", None)
-    if tray_w:
-        try:
-            tl, _, _, _ = gui.GetWindowRect(tray_w)
-        except gui.error:
-            tl = br - 180
-    else:
-        tl = br - 180
-
-    right_edge = tl
-    bar_mid = bl + bar_w // 2
-    try:
-        def _cb(hwnd, _):
-            nonlocal right_edge
-            if not gui.IsWindowVisible(hwnd):
-                return True
-            cls = gui.GetClassName(hwnd)
-            if cls in _SKIP_SIBLING_CLASSES:
-                return True
-            l, _, r, _ = gui.GetWindowRect(hwnd)
-            if 16 < (r - l) < bar_w // 2 and l > bar_mid and r <= tl + 12:
-                right_edge = min(right_edge, l)
+        def collect(hwnd, _):
+            if gui.IsWindowVisible(hwnd) and gui.GetClassName(hwnd) not in _SKIP_SIBLING_CLASSES:
+                siblings.append(gui.GetWindowRect(hwnd))
             return True
 
-        gui.EnumChildWindows(bar, _cb, None)
+        gui.EnumChildWindows(bar, collect, None)
+        gap = _taskbar_gap(rect, gui.GetWindowRect(tray), siblings, width_ratio)
+        if not gap or gui.GetWindowRect(bar) != rect:
+            return None
+        sx, sy, w, h = gap
+        x, y = gui.ScreenToClient(bar, (sx, sy))
+        return bar, x, y, w, h
     except gui.error:
-        pass
-
-    rebar = gui.FindWindowEx(bar, 0, "ReBarWindow32", None)
-    left_limit = bar_mid + 40
-    if rebar:
-        try:
-            _, _, rr, _ = gui.GetWindowRect(rebar)
-            left_limit = max(left_limit, rr + 8)
-        except gui.error:
-            pass
-
-    w = max(92, min(192, int(round(bar_h * width_ratio))))
-    x_screen = right_edge - w - 6
-    if x_screen < left_limit:
-        w = max(84, right_edge - left_limit - 6)
-        x_screen = right_edge - w - 6
-    if w < 72:
+        # Explorer may recreate the taskbar during a display change.
         return None
-    return bar, x_screen - bl, 0, w, bar_h
 
 
 class _TRACKMOUSEEVENT(ctypes.Structure):
@@ -301,7 +314,6 @@ class Tray:
         self._font_main = None
         self._font_sub = None
         self._font_height = 0
-        self._last_rect = None
         self._light_bar = False
 
     def start(self):
@@ -474,7 +486,6 @@ class Tray:
                 pass
             self.widget_hwnd = None
         self.taskbar_hwnd = None
-        self._last_rect = None
 
     def _ensure_widget(self):
         if not self.widget_enabled:
@@ -522,27 +533,23 @@ class Tray:
                 gui.SetLayeredWindowAttributes(
                     self.widget_hwnd, _rgb_int(*_COLORKEY_RGB), 255, wc.LWA_COLORKEY
                 )
-                self._last_rect = (x, y, w, h)
             except gui.error:
                 self.widget_hwnd = None
                 self.taskbar_hwnd = None
                 return
 
         self._ensure_fonts(h)
-        if self._last_rect != (x, y, w, h):
-            try:
+        try:
+            l, t, r, b = gui.GetWindowRect(self.widget_hwnd)
+            if (l, t) != gui.ClientToScreen(bar, (x, y)) or (r - l, b - t) != (w, h):
                 gui.SetWindowPos(
-                    self.widget_hwnd, wc.HWND_TOP, x, y, w, h,
-                    wc.SWP_NOACTIVATE | wc.SWP_SHOWWINDOW,
+                    self.widget_hwnd, 0, x, y, w, h,
+                    wc.SWP_NOACTIVATE | wc.SWP_NOZORDER | wc.SWP_SHOWWINDOW,
                 )
-                self._last_rect = (x, y, w, h)
-            except gui.error:
-                pass
-        else:
-            try:
+            elif not gui.IsWindowVisible(self.widget_hwnd):
                 gui.ShowWindow(self.widget_hwnd, wc.SW_SHOWNOACTIVATE)
-            except gui.error:
-                pass
+        except gui.error:
+            self._destroy_widget()
 
     def _paint_widget(self, hwnd):
         hdc, ps = gui.BeginPaint(hwnd)
@@ -856,6 +863,8 @@ class Tray:
             self._destroy_widget()
             self._ensure_widget()
             self.refresh(gui.NIM_ADD)
+        elif msg == wc.WM_DISPLAYCHANGE:
+            self._destroy_widget()  # 等下一次定时刷新时读取 Explorer 的新布局
         elif msg == REFRESH:
             self._poll_live_info()
             self.refresh(gui.NIM_MODIFY)
