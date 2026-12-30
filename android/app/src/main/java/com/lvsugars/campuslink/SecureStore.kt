@@ -37,6 +37,18 @@ data class CampusConfig(
             dormList.forEach { if (it !in this && size < 12) add(it) }
         }
 
+    fun networkError(): String? = when {
+        campusId != "njts-pukou" && portalHost.trim() != effectivePortalHost -> "仅支持私网 IP 或 .edu.cn 校内域名"
+        allowedSsids.isEmpty() && !allowPortalFingerprint -> "请至少指定一个校园 Wi-Fi 或启用免定位特征识别"
+        else -> null
+    }
+
+    fun accountError(): String? = when {
+        '@' in user -> "学号无需填写 @ 后缀"
+        user.isBlank() != password.isBlank() -> "请同时填写学号和密码，或两项均留空"
+        else -> null
+    }
+
     val effectivePortalHost: String
         get() {
             if (campusId == "njts-pukou") return CampusProtocol.PORTAL_HOST
@@ -70,6 +82,12 @@ data class AuthPauseState(
 
 class SecureStore(context: Context) {
     private val prefs = context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    fun needsSetup() = !prefs.contains(KEY_CONFIG_BLOB) && !prefs.getBoolean("setup_skipped", false)
+
+    fun skipSetup() {
+        prefs.edit().putBoolean("setup_skipped", true).apply()
+    }
 
     fun loadConfig(): CampusConfig {
         val blob = prefs.getString(KEY_CONFIG_BLOB, null) ?: return CampusConfig()

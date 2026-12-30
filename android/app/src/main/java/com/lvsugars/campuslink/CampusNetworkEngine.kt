@@ -688,8 +688,8 @@ class CampusNetworkEngine(private val context: Context) {
                 "权限与后台保活",
                 if (batteryIgnored) "ok" else "info",
                 "位置权限：${if (hasLocation) "已授" else "未授（可用内网特征识别）"} · 电池优化：${if (batteryIgnored) "已放行" else "受系统限制"}",
-                actionLabel = "放行保活",
-                settingsAction = "battery"
+                actionLabel = "查看守护设置",
+                settingsAction = "guard"
             )
         )
     }

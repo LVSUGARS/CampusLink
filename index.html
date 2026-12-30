@@ -210,6 +210,7 @@
       color:white;
       box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 0 0 1px rgba(99,202,255,.72),0 12px 28px -8px rgba(0,0,0,.75),0 0 28px -4px rgba(99,202,255,.48);
     }
+    #repairBtn[data-setup=true],#repairBtn[data-setup=true]:hover:enabled { background:#105bd9; color:white }
     #repairBtn:active:enabled { transform:scale(.97) }
     #repairBtn svg { width:17px }
     .connections,.recent,.traffic { display:flex; flex-direction:column; min-width:0 }
@@ -470,7 +471,8 @@
     .switch { background:var(--hint); width:44px; height:26px; border-radius:20px; justify-content:flex-start; padding:3px }
     .switch::before { content:""; box-shadow:0 2px 4px #0e14352a; width:20px; height:20px; background:white; border-radius:50%; transition:transform .15s }
     .switch[aria-checked=true] { background:#2168ea }
-    #swAllowHttp[aria-checked=true] { background:#cd7314 }
+    .httpHint { padding:10px 14px; border-left:3px solid var(--warn); border-radius:10px; background:color-mix(in srgb,var(--warn) 9%,var(--paper)); font-size:13px }
+    #wizSwHttp[aria-checked=true],#swAllowHttp[aria-checked=true] { background:#cd7314 }
     .switch[aria-checked=true]::before { transform:translateX(18px) }
     .tag { font-size:12px; font-weight:650; padding:4px 11px; border-radius:999px; background:color-mix(in srgb,var(--hint) 12%,transparent); color:var(--soft) }
     .tag.tag-ok { background:color-mix(in srgb,var(--ok) 13%,transparent); color:var(--ok) }
@@ -568,6 +570,13 @@
     html[lang=en] .stats div { min-width:72px }
     @media(max-width:1230px) {
       html[lang=en] nav button { font-size:14px; gap:9px; padding-inline:10px }
+    }
+    @media(max-width:1040px) {
+      #mainNav button { height:54px; flex-direction:column; gap:4px; padding-inline:0 }
+      #mainNav span { display:block; font-size:11px }
+      #mainNav #tab-settings span,html[lang=en] #mainNav span { font-size:0 }
+      #mainNav #tab-settings span::after { content:"账号配置"; font-size:11px }
+      html[lang=en] #mainNav button span::after,html[lang=en] #mainNav #tab-settings span::after { content:attr(data-short); font-size:10px }
     }
     @media(max-width:730px) {
       html[lang=en] header { padding-block:12px }
@@ -1096,7 +1105,7 @@
             </div>
           </div>
           <div class="row">
-            <div><b>允许校内 HTTP 兜底登录</b><p>仅在学校认证页 HTTPS 证书校验失败时开启；默认关闭优先走 HTTPS。</p></div>
+            <div><b>允许校内 HTTP 兜底登录</b><div class="httpHint" id="wizHttpHint" hidden>浦口校区网页登录需要开启 HTTP。仅连接 Wi-Fi 时无需开启。</div><p>仅在学校认证页 HTTPS 证书校验失败时开启；默认关闭优先走 HTTPS。</p></div>
             <button type="button" id="wizSwHttp" class="switch" role="switch" aria-checked="false" aria-label="允许校内 HTTP 兜底登录"></button>
           </div>
         </div>
@@ -1128,15 +1137,15 @@
       <button id="tab-diagnostics" data-page="diagnostics" title="断网修复" aria-label="断网修复"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12h5l3-9 4 18 3-9h5"/></svg><span data-short="Checks">断网修复</span><i id="pipDiag" hidden></i></button>
       <button id="tab-history" data-page="history" title="连接记录" aria-label="连接记录"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 1 2 6M3 6v6h6M12 7v5l3 2"/></svg><span data-short="History">连接记录</span></button>
       <small>配置</small>
-      <button id="tab-settings" data-page="settings" title="账号与网络" aria-label="账号与网络"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21v-1a6 6 0 0 1 6-5h4a6 6 0 0 1 6 5v1"/></svg><span data-short="Account">账号与网络</span><i id="pipSettings" hidden></i></button>
+      <button id="tab-settings" data-page="settings" title="配置账号与网络" aria-label="配置账号与网络"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21v-1a6 6 0 0 1 6-5h4a6 6 0 0 1 6 5v1"/></svg><span data-short="Setup">配置账号与网络</span><i id="pipSettings" hidden></i></button>
       <button id="tab-preferences" data-page="preferences" title="偏好设置" aria-label="偏好设置"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7h10m6 0h2M3 17h2m6 0h10M19 7a3 3 0 1 1-6 0 3 3 0 0 1 6 0ZM11 17a3 3 0 1 1-6 0 3 3 0 0 1 6 0Z"/></svg><span data-short="Settings">偏好设置</span></button>
     </nav>
     <div class="bottom">
-      <button class="profile" data-page="settings" aria-label="账号与网络">
+      <button class="profile" data-page="settings" aria-label="配置账号与网络">
         <span class="avatar"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="m1 9 11-5 11 5-11 5ZM5 11v6q7 5 14 0v-6M22 10v6"/></svg></span><span><b id="profileName">校园账号</b><small id="school">南京铁道职院</small></span><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg>
       </button>
       <div class="between">
-        <button id="topVersionBtn" data-page="preferences">CampusLink <span id="topVersionText">v1.2.0</span></button>
+        <button id="topVersionBtn" data-page="preferences">CampusLink <span id="topVersionText">v1.3.0</span></button>
         <button id="exitBtn" class="icon" title="退出程序" aria-label="退出程序"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v9M6 5a9 9 0 1 0 12 0"/></svg></button>
       </div>
     </div>
@@ -1374,7 +1383,7 @@
     </section>
     <section id="panel-settings" class="settingsPage" hidden>
       <article>
-        <div class="between"><h2>校园账号</h2><div class="actions"><button type="button" id="openWizardSettingsBtn" class="secondary">配置引导向导</button><span id="credStatusTag"></span></div></div>
+        <div class="between"><h2>校园账号</h2><div class="actions"><button type="button" id="openWizardSettingsBtn" class="primary">配置向导</button><span id="credStatusTag"></span></div></div>
         <p>选择校区档案与已绑定的运营商。学号和密码都留空时，仅重连 Wi-Fi。</p>
         <div class="campusBox">
           <div class="between">
@@ -1401,6 +1410,10 @@
           <div><label for="setPass">校园网密码</label><div class="password">
             <input id="setPass" type="password" maxlength="256" autocomplete="new-password"><button id="togglePassBtn" class="link">显示</button>
           </div></div>
+        </div>
+        <div class="httpHint" id="httpHint" hidden>
+          <span>浦口校区网页登录需要开启 HTTP。仅连接 Wi-Fi 时无需开启。</span>
+          <button type="button" id="reviewHttp" class="link">前往 HTTP 设置</button>
         </div>
         <div class="row"><div><b>验证账号</b><p>已在线时保留当前会话。凭据由 Windows DPAPI 加密保存。</p></div><button class="secondary" id="testLoginBtn">测试自动登录</button></div>
         <p id="testLoginResult" role="status" hidden></p>
@@ -2226,16 +2239,18 @@
         $("daemonLabel").parentNode.dataset.active = String(!!watched);
         label($("checked"), "上次检测  " + (d.checked || "—"));
         label($("policy"), [s.startup ? "开机自启" : "手动启动", ready ? (s.allow_http ? "已允许 HTTP" : "仅 HTTPS") : "仅连接 Wi-Fi"].join("  ·  "));
-        label($("repairLabel"), !ready ? "设置自动连接" : checking ? "正在检测" : "立即重连");
-        $("repairBtn").disabled = checking && ready;
+        const setupNeeded = !ready || needsHttp(s);
+        $("repairBtn").dataset.setup = String(setupNeeded);
+        label($("repairLabel"), !ready ? "开始配置" : setupNeeded ? "开启 HTTP 登录" : checking ? "正在检测" : "立即重连");
+        $("repairBtn").disabled = checking && !setupNeeded;
         $("checkBtn").disabled = checking;
         const normal = ["校园网和互联网连接正常","网络正常，无需修复"].includes(d.message);
         $("notice").hidden = checking || (state === "ok" && normal && ready);
         $("notice").dataset.tone = state === "ok" ? "info" : state;
         label($("noticeTitle"), limited ? "网页访问正常" : route.vpn && online ? "VPN 分路径连接" : "");
         label($("heroDesc"), limited ? "部分探测未收到正常响应，网页可达，守护程序将保持连接。" : d.message);
-        const setup = !ready || needsLogin || d.portal === "范围外";
-        label($("noticeAction"), setup ? "账号与网络" : "网络诊断");
+        const setup = setupNeeded || needsLogin || d.portal === "范围外";
+        label($("noticeAction"), setup ? "配置账号与网络" : "网络诊断");
         $("noticeAction").onclick = () => switchTab(setup ? "settings" : "diagnostics");
         const wifiSub = d.ssid ? (d.alias ? `${d.ssid} · ${d.alias}` : d.ssid) : "等待无线连接";
         node("Wifi",d.ssid ? (d.signal ? d.signal : "已连接") : "未连接",d.ssid ? "" : "danger", wifiSub, !!d.ssid);
@@ -2306,8 +2321,13 @@
       }
       $("repairBtn").onclick = async () => {
         if (!data?.settings?.user) {
+          if (settingsDirty) switchTab("settings");
+          else openSetupWizard();
+          return;
+        }
+        if (needsHttp(data.settings)) {
           switchTab("settings");
-          $("setUser").focus();
+          $("reviewHttp").click();
           return;
         }
         if (data.portal === "未认证" && data.attempts >= 3) {
@@ -2869,6 +2889,7 @@
       }
       function updateCampusUi() {
         const meta = activeCampusMeta();
+        $("httpHint").hidden = formCampus !== "njts-pukou" || getSwitch("swAllowHttp");
         all("#campusGroup button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.campus === formCampus)));
         label($("campusDesc"), meta.description || "");
         $("customCampusFields").hidden = !meta.allow_custom_portal;
@@ -3053,12 +3074,26 @@
         });
       });
 
-      $("swAllowHttp").addEventListener("click", async () => {
-        const cur = getSwitch("swAllowHttp");
+      $("reviewHttp").onclick = () => {
+        $("swAllowHttp").scrollIntoView({block: "center"});
+        $("swAllowHttp").focus();
+      };
+      function needsHttp(cfg) {
+        return cfg.campus_id === "njts-pukou" && !!cfg.user?.trim() && !cfg.allow_http;
+      }
+      async function ensureHttp(cfg, id) {
+        if (!needsHttp(cfg)) return true;
+        await toggleHttp(id);
+        return getSwitch(id);
+      }
+      async function toggleHttp(id) {
+        const cur = getSwitch(id);
         if (!cur) {
           const ok = await openModal({
             title: "允许校内 HTTP 明文登录？",
-            subtitle: "学校认证页 HTTPS 证书不可用时，需由您明确授权才会使用 HTTP 发送密码。",
+            subtitle: (id === "wizSwHttp" ? wizCampus : formCampus) === "njts-pukou"
+              ? "浦口校区网页登录需要开启 HTTP。仅连接 Wi-Fi 时无需开启。"
+              : "学校认证页 HTTPS 证书不可用时，需由您明确授权才会使用 HTTP 发送密码。",
             tone: "warn",
             confirmLabel: "我了解风险，允许",
             impacts: [
@@ -3068,15 +3103,19 @@
           });
           if (!ok) return;
         }
-        setSwitch("swAllowHttp", !cur);
+        setSwitch(id, !cur);
+        if (id === "wizSwHttp") return wizSyncCampusCards();
+        updateCampusUi();
         $("httpRiskTag").className = "tag mono " + (!cur ? "tag-warn" : "tag-ok");
         label($("httpRiskTag"), !cur ? "已允许 HTTP" : "仅 HTTPS");
         markDirty(true);
-      });
+      }
+      $("swAllowHttp").onclick = () => toggleHttp("swAllowHttp");
 
       $("discardBtn").addEventListener("click", () => { if (data) syncSettingsForm(data); });
 
       async function saveSettings() {
+        if (!await ensureHttp(collectForm(), "swAllowHttp")) return;
         $("saveBtn").disabled = $("discardBtn").disabled = true;
         all(".settingsPage").forEach(panel => panel.inert = true);
         label($("formError"), "");
@@ -3099,6 +3138,7 @@
 
       /* v1.1 Test Auto-Login */
       $("testLoginBtn").addEventListener("click", async () => {
+        if (!await ensureHttp(collectForm(), "swAllowHttp")) return;
         const btn = $("testLoginBtn"), box = $("testLoginResult");
         btn.disabled = true; label(btn, "验证中…");
         box.hidden = false; box.dataset.tone = "info";
@@ -3107,6 +3147,9 @@
           const res = await api("test-login", collectForm());
           box.dataset.tone = res.ok ? "ok" : (res.status === "already_online" || res.status === "wifi_only_offline" ? "warn" : "danger");
           label(box, res.message);
+          if (res.status === "https_blocked" && formCampus === "njts-pukou") {
+            $("httpHint").scrollIntoView({block: "center"});
+          }
           if (res.ok) {
             toast("测试自动登录通过", "ok");
             triggerHeroFx("connected", "校园网认证成功 · 全链路已就绪", "ok");
@@ -3242,6 +3285,7 @@
       }
       function wizSyncCampusCards() {
         all("#wizCampusCards button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.wcampus === wizCampus)));
+        $("wizHttpHint").hidden = wizCampus !== "njts-pukou" || getSwitch("wizSwHttp");
         $("wizCustomGateway").hidden = wizCampus === "njts-pukou";
         const allowTelecom = wizCampus !== "njts-pukou";
         $("wizTelecomCard").hidden = !allowTelecom;
@@ -3284,6 +3328,7 @@
           ["校区档案", campusNames[cfg.campus_id] || cfg.campus_id],
           ["信任 Wi-Fi", wifis.length ? wifis.join("、") : "未选择"],
           ["绑定运营商", carrierNames[cfg.carrier] || cfg.carrier],
+          ["传输安全", cfg.allow_http ? "已允许 HTTP" : "仅 HTTPS"],
           ["校园账号", cfg.user ? (cfg.password || hasSavedAccount ? cfg.user : cfg.user + "（未填密码）") : "仅重连 Wi-Fi 模式"],
           ["自动守护", [cfg.startup ? "开机自启" : "手动启动", cfg.auto ? "断线自动重连" : "手动重连"].join(" · ")],
           ["任务栏状态栏", cfg.widget ? `已开启 · ${t(modeNames[cfg.widget_mode] || "智能综合")}` : "已关闭"],
@@ -3294,7 +3339,8 @@
           return box;
         }));
       }
-      function wizGo(next, dir = 1) {
+      async function wizGo(next, dir = 1) {
+        if (next === 3 && !await ensureHttp(wizCollect(), "wizSwHttp")) return;
         if (next === 1) {
           const extra = parseDormInput($("wizDormInput").value);
           if (extra.length) { wizAddDorms(extra); $("wizDormInput").value = ""; }
@@ -3393,7 +3439,9 @@
             label(log, "配置已保存，正在测试校园网连通与自动认证…");
             const res = await api("test-login", cfg);
             log.dataset.tone = res.ok ? "ok" : (res.status === "already_online" ? "ok" : "warn");
-            label(log, res.message);
+            label(log, res.status === "https_blocked" && cfg.campus_id === "njts-pukou"
+              ? "未发送密码。请返回上一步，在可信校园网内确认风险并开启 HTTP 登录。"
+              : res.message);
             if (res.ok || res.status === "already_online") {
               setTimeout(() => {
                 $("setupWizard").hidden = true;
@@ -3443,7 +3491,8 @@
         inp.type = show ? "text" : "password";
         label($("wizTogglePass"), show ? "隐藏" : "显示");
       };
-      ["wizSwStartup", "wizSwAuto", "wizSwWidget", "wizSwHttp"].forEach(id => {
+      $("wizSwHttp").onclick = () => toggleHttp("wizSwHttp");
+      ["wizSwStartup", "wizSwAuto", "wizSwWidget"].forEach(id => {
         $(id).onclick = () => setSwitch(id, !getSwitch(id));
       });
       all("#wizWmodeGroup button").forEach(b => b.onclick = () => {

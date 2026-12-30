@@ -155,6 +155,7 @@ class CampusGuardianService : Service() {
             registered = false
         }
         scope.cancel()
+        stopForeground(STOP_FOREGROUND_REMOVE)
         super.onDestroy()
     }
 

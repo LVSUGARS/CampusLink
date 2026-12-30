@@ -2,7 +2,7 @@
 
 ![Platforms](https://img.shields.io/badge/Platform-Windows%20%7C%20Android%20%7C%20macOS%20Beta-0ea5e9?style=flat-square)
 ![Languages](https://img.shields.io/badge/UI-中文%20%2F%20English-38bdf8?style=flat-square)
-![Tests](https://img.shields.io/badge/Tests-59%20Python%20%2B%20Android%20CI-10b981?style=flat-square)
+![Tests](https://img.shields.io/badge/Tests-64%20Python%20%2B%20Android%20CI-10b981?style=flat-square)
 ![License](https://img.shields.io/badge/License-MIT-6366f1?style=flat-square)
 
 面向**南京铁道职业技术学院（NJTS）**及**多校区 / Dr.COM 通用校园网**的跨平台守护与网络诊断工具（**Windows 桌面端 · Android 原生客户端 · macOS Beta**）。一次配置后自动守护断线重连、多宿舍 Wi-Fi 优选切换、VPN 分路径共存、实时流量遥测、DNS/TCP 网速优化与脱敏排障报告导出。
@@ -72,10 +72,14 @@ Select **EN** in the top bar or choose **Preferences → Language → English**.
 ### Windows 桌面端
 1. 前往 [Releases](https://github.com/LVSUGARS/CampusLink/releases) 下载 `CampusLink-Windows.zip` 解压至固定目录，双击 `CampusLink.exe`（免安装 Python）。
 2. 先在 Windows 中连接并保存目标校园/宿舍 Wi-Fi，确认系统位置权限允许读取 SSID。
-3. 打开「账号与网络」：按需选择校区档案、运营商与多个信任 Wi-Fi（可点「添加当前」一键收录），填写学号密码后点「测试自动登录」核验。
+3. 点击首页「开始配置」或打开「配置账号与网络」，选择校区、运营商和信任的 Wi-Fi，填写学号密码后点「测试自动登录」。浦口校区网页登录必须开启 HTTP 选项。HTTP 可能明文发送密码，请仅在可信校园网确认。只重连 Wi-Fi 时可留空账号密码，无需开启 HTTP。
 4. 在「偏好设置」开启开机自启与断线自动重连；在「断网修复 → 网速优化」可随时测速并优选低延迟 DNS。
 
 ### Android 手机端（`android/`）
+- 下载正式版 APK。v1.3.0 与 v1.2.0 调试包及 PR 预览包独立安装。首次使用新版需重新配置，并建议先关闭旧版后台守护，避免重复认证。
+- 「概览 → 实时流量」显示设备总下载、上传速率和最近 20 或 60 秒曲线，包含 Wi-Fi 和移动网络。仅在概览位于前台时采样。
+- 首次打开按向导选择校区和 Wi-Fi、填写账号、设置后台守护并确认。若选择稍后配置，可在「配置 → 配置向导」重新进入。浦口校区网页登录需确认 HTTP 明文风险。
+- 「配置 → 后台守护」集中管理自动认证、守护通知、应用权限和电池优化。「配置」底部可检查正式版更新或退出应用。退出会停止本次守护，下次启动仍采用已保存的偏好。
 - 原生 Kotlin + Jetpack Compose 实现，完整适配全面屏/挖孔屏/灵动岛顶部与底部手势安全区及输入法避让。
 - 支持多宿舍 Wi-Fi、多校区档案、Android Keystore AES-256-GCM 硬件加密存储、VPN 物理 Wi-Fi 绑定、免定位特征识别、快捷设置磁贴（Quick Settings Tile）、实时 UDP/53 DNS 测速与脱敏日志分享。
 - 每次提交均由 [Android APK Build](https://github.com/LVSUGARS/CampusLink/actions/workflows/android-build.yml) 自动跑通 JVM 单元测试并编译 Debug / Release APK。
