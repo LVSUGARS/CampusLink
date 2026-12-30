@@ -20,7 +20,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -63,12 +62,12 @@ internal fun Account(
             color = colors.background,
             border = BorderStroke(1.dp, colors.outlineVariant)
         ) {
-            Row(Modifier.padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(Modifier.padding(4.dp).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 campusOptions.forEach { (id, label) ->
                     val selected = draft.campusId == id
                     val pillShape = RoundedCornerShape(9.dp)
                     Box(
-                        Modifier.weight(1f).heightIn(min = 38.dp).clip(pillShape)
+                        Modifier.weight(1f).fillMaxHeight().heightIn(min = 44.dp).clip(pillShape)
                             .background(if (selected) colors.surface else colors.background)
                             .then(if (selected) Modifier.border(1.dp, colors.primary.copy(alpha = .35f), pillShape) else Modifier)
                             .selectable(
@@ -84,8 +83,7 @@ internal fun Account(
                             color = if (selected) colors.primary else colors.onSurfaceVariant,
                             fontSize = 12.sp,
                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
+                            textAlign = TextAlign.Center
                         )
                     }
                 }
@@ -107,12 +105,12 @@ internal fun Account(
             color = colors.background,
             border = BorderStroke(1.dp, colors.outlineVariant)
         ) {
-            Row(Modifier.padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(Modifier.padding(4.dp).height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Carrier.entries.forEach { carrier ->
                     val selected = draft.carrier == carrier
                     val pillShape = RoundedCornerShape(9.dp)
                     Box(
-                        Modifier.weight(1f).heightIn(min = 40.dp).clip(pillShape)
+                        Modifier.weight(1f).fillMaxHeight().heightIn(min = 44.dp).clip(pillShape)
                             .background(if (selected) colors.surface else colors.background)
                             .then(if (selected) Modifier.border(1.dp, colors.primary.copy(alpha = .35f), pillShape) else Modifier)
                             .selectable(
@@ -128,8 +126,6 @@ internal fun Account(
                             color = if (selected) colors.primary else colors.onSurfaceVariant,
                             fontSize = 13.sp,
                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
                             textAlign = TextAlign.Center
                         )
                     }
@@ -149,6 +145,22 @@ internal fun Account(
                 TextButton(onClick = { showPassword = !showPassword }) { Text(ui(if (showPassword) "隐藏" else "显示")) }
             }
         )
+        val needsHttp = draft.campusId == "njts-pukou" && !draft.allowHttp
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = if (needsHttp) colors.tertiary.copy(alpha = .10f) else colors.background
+        ) {
+            Box(Modifier.padding(12.dp)) {
+                Preference(
+                    "允许校内 HTTP 登录",
+                    if (needsHttp) "浦口校区网页登录需要开启此项。HTTP 会明文发送密码，请仅在可信校园网使用。"
+                    else "证书校验失败时，使用明文传输密码会有被窃听的风险。",
+                    draft.allowHttp
+                ) {
+                    if (it) consent = true else update(draft.copy(allowHttp = false))
+                }
+            }
+        }
         Note("凭据通过 Android Keystore 加密保存。已在线时测试登录会保留当前会话。")
         OutlinedButton(
             onClick = { vm.testAutoLogin(draft.copy(user = draft.user.trim(), dormWifi = draft.dormWifi.trim())) },
@@ -206,10 +218,6 @@ internal fun Account(
         Note(state.httpsCheckText)
         OutlinedButton(onClick = vm::checkHttps, enabled = !state.httpsBusy) {
             Text(ui(if (state.httpsBusy) "正在检测…" else "检测 HTTPS"))
-        }
-        HorizontalDivider()
-        Preference("允许校内 HTTP 登录", "证书校验失败时，使用明文传输密码会有被窃听的风险。", draft.allowHttp) {
-            if (it) consent = true else update(draft.copy(allowHttp = false))
         }
     }
     OutlinedButton(

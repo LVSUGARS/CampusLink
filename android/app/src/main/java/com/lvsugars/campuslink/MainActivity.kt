@@ -39,6 +39,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontFamily
@@ -100,6 +101,7 @@ private enum class Page(val title: String, val label: String, val icon: ImageVec
 }
 
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 private fun CampusLinkApp(vm: CampusViewModel, state: CampusUiState, dark: Boolean) {
     var page by rememberSaveable { mutableStateOf(Page.Overview) }
     val language = LocalLanguage.current
@@ -186,6 +188,7 @@ private fun CampusLinkApp(vm: CampusViewModel, state: CampusUiState, dark: Boole
                         }
                     }
                 }
+                if (WindowInsets.isImeVisible) return@Column
                 HorizontalDivider(color = palette.outlineVariant.copy(alpha = .55f))
                 NavigationBar(
                     containerColor = palette.surface,
@@ -254,6 +257,7 @@ private fun Overview(state: CampusUiState, dark: Boolean, navigate: (Page) -> Un
     val wifi = snap.wifi
     val online = snap.internetStatus == "可访问"
     val configure = state.config.user.isBlank()
+    val compact = LocalConfiguration.current.screenHeightDp < 700
     var retry by remember { mutableStateOf(false) }
     if (retry) {
         AlertDialog(
@@ -307,10 +311,10 @@ private fun Overview(state: CampusUiState, dark: Boolean, navigate: (Page) -> Un
             }
         }
         Column(
-            Modifier.padding(16.dp, 16.dp, 16.dp, 24.dp),
+            Modifier.padding(horizontal = 16.dp, vertical = if (compact) 10.dp else 20.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            SignalOrb(snap, dark)
+            SignalOrb(snap, dark, compact)
             Text(ui(title), fontSize = 23.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
             Spacer(Modifier.height(8.dp))
             val dotColor = when {
@@ -351,7 +355,7 @@ private fun Overview(state: CampusUiState, dark: Boolean, navigate: (Page) -> Un
                         else -> reconnect()
                     }
                 },
-                enabled = !snap.busy,
+                enabled = configure || !snap.busy,
                 shape = RoundedCornerShape(12.dp),
                 border = BorderStroke(1.dp, if (dark) Color(0x7863CAFF) else Color(0x28125CDC)),
                 elevation = ButtonDefaults.buttonElevation(defaultElevation = if (dark) 2.dp else 3.dp),
@@ -399,7 +403,7 @@ private fun Overview(state: CampusUiState, dark: Boolean, navigate: (Page) -> Un
 }
 
 @Composable
-private fun SignalOrb(snap: NetworkSnapshot, dark: Boolean) {
+private fun SignalOrb(snap: NetworkSnapshot, dark: Boolean, compact: Boolean) {
     val working = snap.busy || snap.tone == "working"
     val healthy = snap.tone == "ok" || snap.tone == "vpn"
     val glow = when {
@@ -407,7 +411,7 @@ private fun SignalOrb(snap: NetworkSnapshot, dark: Boolean) {
         snap.tone == "danger" -> Color(0xFFE13F65)
         else -> Color(0xFFE98719)
     }
-    Box(Modifier.size(156.dp), contentAlignment = Alignment.Center) {
+    Box(Modifier.size(if (compact) 104.dp else 156.dp), contentAlignment = Alignment.Center) {
         Canvas(Modifier.matchParentSize()) {
             val halo = size.minDimension / 2
             val rim = Color.White.copy(alpha = if (dark) .37f else .72f)
@@ -428,7 +432,7 @@ private fun SignalOrb(snap: NetworkSnapshot, dark: Boolean) {
             drawCircle(rim, halo * .65f, style = Stroke(1.dp.toPx()))
         }
         Box(
-            Modifier.size(84.dp).clip(CircleShape)
+            Modifier.size(if (compact) 58.dp else 84.dp).clip(CircleShape)
                 .background(Brush.verticalGradient(listOf(Color(0xFF98F6FF), glow, glow)))
                 .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0x280D043A))))
                 .border(1.dp, Color.White.copy(alpha = .6f), CircleShape),
@@ -437,12 +441,13 @@ private fun SignalOrb(snap: NetworkSnapshot, dark: Boolean) {
             if (working) {
                 CircularProgressIndicator(Modifier.size(34.dp), color = Color.White)
             } else {
-                Icon(if (snap.wifi.connected) Icons.Rounded.Wifi else Icons.Rounded.WifiOff, null, Modifier.size(46.dp), Color.White)
+                Icon(if (snap.wifi.connected) Icons.Rounded.Wifi else Icons.Rounded.WifiOff, null, Modifier.size(if (compact) 32.dp else 46.dp), Color.White)
             }
         }
         if (healthy && !working) {
+            val offset = if (compact) 20.dp else 30.dp
             Icon(Icons.Rounded.CheckCircle, null,
-                Modifier.offset(30.dp, 30.dp).size(26.dp).background(Color.White, CircleShape), Color(0xFF05AC86))
+                Modifier.offset(offset, offset).size(if (compact) 20.dp else 26.dp).background(Color.White, CircleShape), Color(0xFF05AC86))
         }
     }
 }
@@ -540,14 +545,14 @@ private fun Event(entry: EventEntry) {
 }
 
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 private fun History(state: CampusUiState) {
     var outages by rememberSaveable { mutableStateOf(false) }
     val format = remember { SimpleDateFormat("MM-dd HH:mm", Locale.CHINA) }
     val context = LocalContext.current
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+    FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         FilterChip(!outages, { outages = false }, { Text(ui("运行日志")) })
         FilterChip(outages, { outages = true }, { Text(ui("掉线记录")) })
-        Spacer(Modifier.weight(1f))
         OutlinedButton(onClick = { shareSanitizedReport(context, state) }) {
             Text(ui("导出脱敏日志"), fontSize = 12.sp)
         }
@@ -589,6 +594,7 @@ private fun shareSanitizedReport(context: Context, state: CampusUiState) {
 }
 
 @Composable
+@OptIn(ExperimentalLayoutApi::class)
 private fun Diagnostics(state: CampusUiState, scan: () -> Unit, benchDns: () -> Unit) {
     val context = LocalContext.current
     val colors = MaterialTheme.colorScheme
@@ -611,14 +617,14 @@ private fun Diagnostics(state: CampusUiState, scan: () -> Unit, benchDns: () -> 
                 }
             }
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Button(onClick = scan, enabled = !state.diagBusy) { Text(ui("重新检查")) }
             FilterChip(onlyIssues, { onlyIssues = !onlyIssues }, { Text(ui("仅看待处理")) })
         }
     }
     Sheet("网速优化") {
         Note("实测公共 DNS 解析延迟，推荐在系统「私人 DNS」中填写最快的 DoT 地址以降低网页打开延迟。")
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Button(onClick = benchDns, enabled = !state.dnsBenchBusy) {
                 Text(ui(if (state.dnsBenchBusy) "测速中…" else "DNS 测速与评估"))
             }

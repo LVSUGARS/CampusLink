@@ -930,5 +930,8 @@
   "配置已保存，正在测试校园网连通与自动认证…": "Saved. Testing campus connectivity and sign-in…",
   "配置向导已完成": "Setup wizard complete",
   "配置已生效，正在自动检测网络": "Settings applied. Checking connection…",
+  "浦口校区网页登录需要开启此项。HTTP 会明文发送密码，请仅在可信校园网使用。": "Pukou Campus web sign-in requires this option. HTTP sends passwords in plain text. Use it only on a trusted campus network.",
+  "浦口校区网页登录需要开启 HTTP。仅连接 Wi-Fi 时无需开启。": "Pukou Campus web sign-in requires HTTP. Leave it off for Wi-Fi only.",
+  "前往 HTTP 设置": "Review HTTP settings",
   "保存失败，请检查必填项": "Failed to save. Check required fields."
 }

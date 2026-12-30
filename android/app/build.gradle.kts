@@ -32,7 +32,7 @@ android {
             )
         }
         debug {
-            applicationIdSuffix = ".debug"
+            applicationIdSuffix = if (System.getenv("GITHUB_EVENT_NAME") == "pull_request") ".preview" else ".debug"
             versionNameSuffix = "-debug"
         }
     }
